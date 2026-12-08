@@ -2,6 +2,8 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 
 // Mueve al jugador en primera persona con CharacterController e Input Actions.
+// Si no hay Input Actions asignadas usa teclado y ratón directamente.
+// Con C o Ctrl izquierdo se agacha (útil para respirar menos humo).
 [RequireComponent(typeof(CharacterController))]
 public class ControladorPrimeraPersona : MonoBehaviour
 {
@@ -20,20 +22,39 @@ public class ControladorPrimeraPersona : MonoBehaviour
     [SerializeField] float sensibilidad = 0.12f;
     [SerializeField] float limiteVertical = 85f;
 
+    [Header("Agacharse")]
+    [SerializeField] float velocidadAgachado = 1.6f;
+    [SerializeField] float proporcionAgachado = 0.55f;   // altura agachado / altura de pie
+    [SerializeField] float rapidezTransicion = 6f;       // metros por segundo al bajar o subir
+
     CharacterController controlador;
     float velocidadVertical;
     float giroVertical;
 
+    float alturaDePie;
+    float alturaActual;
+    float pieCapsula;          // distancia del pivote al pie de la cápsula
+    float alturaCamaraDePie;
+
+    public bool Agachado { get; private set; }
+
     void Awake()
     {
         controlador = GetComponent<CharacterController>();
+        alturaDePie = controlador.height;
+        alturaActual = alturaDePie;
+        pieCapsula = controlador.center.y - alturaDePie * 0.5f;
+        if (camara != null)
+        {
+            alturaCamaraDePie = camara.localPosition.y;
+        }
     }
 
     void OnEnable()
     {
-        accionMover.action.Enable();
-        accionMirar.action.Enable();
-        accionCorrer.action.Enable();
+        Habilitar(accionMover);
+        Habilitar(accionMirar);
+        Habilitar(accionCorrer);
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
     }
@@ -47,12 +68,13 @@ public class ControladorPrimeraPersona : MonoBehaviour
     void Update()
     {
         Mirar();
+        Agacharse();
         Mover();
     }
 
     void Mirar()
     {
-        Vector2 raton = accionMirar.action.ReadValue<Vector2>() * sensibilidad;
+        Vector2 raton = LeerMirar() * sensibilidad;
 
         // El cuerpo gira a los lados y solo la cámara mira arriba y abajo.
         transform.Rotate(0f, raton.x, 0f);
@@ -60,10 +82,45 @@ public class ControladorPrimeraPersona : MonoBehaviour
         camara.localRotation = Quaternion.Euler(giroVertical, 0f, 0f);
     }
 
+    void Agacharse()
+    {
+        Keyboard teclado = Keyboard.current;
+        bool quiere = teclado != null && (teclado.cKey.isPressed || teclado.leftCtrlKey.isPressed);
+
+        // Para volver a pararse hace falta espacio libre encima.
+        if (!quiere && alturaActual < alturaDePie - 0.01f && HayTechoEncima())
+        {
+            quiere = true;
+        }
+        Agachado = quiere;
+
+        float objetivo = Agachado ? alturaDePie * proporcionAgachado : alturaDePie;
+        alturaActual = Mathf.MoveTowards(alturaActual, objetivo, rapidezTransicion * Time.deltaTime);
+
+        // Cambia la cápsula sin mover el pie, y baja la cámara lo mismo que bajó la cabeza.
+        controlador.height = alturaActual;
+        Vector3 centro = controlador.center;
+        centro.y = pieCapsula + alturaActual * 0.5f;
+        controlador.center = centro;
+
+        if (camara != null)
+        {
+            Vector3 posicion = camara.localPosition;
+            posicion.y = alturaCamaraDePie - (alturaDePie - alturaActual);
+            camara.localPosition = posicion;
+        }
+    }
+
+    bool HayTechoEncima()
+    {
+        Vector3 cabeza = transform.position + Vector3.up * (pieCapsula + alturaActual + 0.05f);
+        return Physics.Raycast(cabeza, Vector3.up, alturaDePie - alturaActual, ~0, QueryTriggerInteraction.Ignore);
+    }
+
     void Mover()
     {
-        Vector2 entrada = accionMover.action.ReadValue<Vector2>();
-        float velocidad = accionCorrer.action.IsPressed() ? velocidadCorrer : velocidadCaminar;
+        Vector2 entrada = LeerMover();
+        float velocidad = Agachado ? velocidadAgachado : (LeerCorrer() ? velocidadCorrer : velocidadCaminar);
 
         // Convierte la tecla pulsada en una dirección según hacia dónde mira el jugador.
         Vector3 direccion = transform.right * entrada.x + transform.forward * entrada.y;
@@ -87,5 +144,52 @@ public class ControladorPrimeraPersona : MonoBehaviour
         transform.position = posicion;
         controlador.enabled = true;
         velocidadVertical = 0f;
+    }
+
+    // --- Lectura de entrada: Input Actions si existen, si no teclado/ratón directo ---
+
+    static void Habilitar(InputActionReference referencia)
+    {
+        if (referencia != null && referencia.action != null)
+        {
+            referencia.action.Enable();
+        }
+    }
+
+    Vector2 LeerMover()
+    {
+        if (accionMover != null && accionMover.action != null)
+        {
+            return accionMover.action.ReadValue<Vector2>();
+        }
+        Keyboard teclado = Keyboard.current;
+        if (teclado == null)
+        {
+            return Vector2.zero;
+        }
+        Vector2 valor = Vector2.zero;
+        if (teclado.wKey.isPressed) valor.y += 1f;
+        if (teclado.sKey.isPressed) valor.y -= 1f;
+        if (teclado.dKey.isPressed) valor.x += 1f;
+        if (teclado.aKey.isPressed) valor.x -= 1f;
+        return Vector2.ClampMagnitude(valor, 1f);
+    }
+
+    Vector2 LeerMirar()
+    {
+        if (accionMirar != null && accionMirar.action != null)
+        {
+            return accionMirar.action.ReadValue<Vector2>();
+        }
+        return Mouse.current != null ? Mouse.current.delta.ReadValue() : Vector2.zero;
+    }
+
+    bool LeerCorrer()
+    {
+        if (accionCorrer != null && accionCorrer.action != null)
+        {
+            return accionCorrer.action.IsPressed();
+        }
+        return Keyboard.current != null && Keyboard.current.leftShiftKey.isPressed;
     }
 }
