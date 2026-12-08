@@ -1,0 +1,42 @@
+# Simulacro de Incendio FICCT
+
+Simulador en primera persona de evacuación ante incendio en el edificio de la FICCT (Unity 6000.4.9f1, URP 17.4, Input System, AI Navigation 2.0.16, uGUI).
+
+## Cómo generar la escena y el ejecutable
+
+1. En Unity Editor, ejecutar el menú **`FICCT -> Construir escenario`** (o por línea de comandos con `-executeMethod ConstructorFICCT.Construir`).
+   - Genera de forma idempotente `Assets/Scenes/FICCT.unity`, sus materiales en `Assets/Materials/FICCT/`, el NavMesh en `Assets/Scenes/FICCT_NavMesh.asset`, y agrega la escena primera en Build Settings sin modificar `Escenario.unity`.
+2. Para compilar el ejecutable Windows x64 en `Build/Simulacro.exe`, ejecutar **`FICCT -> Build Windows x64`** (o `-executeMethod BuildJuego.Windows`).
+
+## Controles
+
+| Acción | Tecla / Botón |
+| --- | --- |
+| Moverse | `W`, `A`, `S`, `D` |
+| Mirar | Ratón |
+| Correr | `Shift` izquierdo |
+| Agacharse (reduce daño por humo) | `C` o `Ctrl` izquierdo |
+| Interactuar (alarma, puerta, extintor, guiar personas, finalizar) | `E` |
+| Usar extintor (mantener) | Clic izquierdo |
+| Finalizar simulacro estando en el patio (si faltan misiones) | `F` |
+| Reiniciar desde pantalla de resultados | Botón **Reiniciar** o tecla `R` |
+
+## Misiones del simulacro
+
+1. **Activar el pulsador de alarma (`E`)**: dispara la sirena, la evacuación general y las luces de emergencia.
+2. **Cerrar una puerta cortafuego (`E`)**: frena el avance del humo y reduce el daño por inhalación dentro del edificio.
+3. **Rescatar/guiar al menos 3 personas necesitadas (`E`)**: hay 4 personas con chaleco naranja y marcador superior (1 desorientada en Piso 1 y 3 atrapadas/heridas en Pisos 2, 3 y 4) que siguen al jugador hasta el Punto de Encuentro.
+4. **Evacuar con vida al Punto de Encuentro (Patio Sur)**: al llegar con las misiones cumplidas finaliza con éxito automáticamente.
+
+## Mapa requisito -> archivo
+
+| Requisito | Implementación |
+| --- | --- |
+| 1. Edificio FICCT (4 pisos, aulas, laboratorios, 2 escaleras transitables, 2 salidas, patio y colisiones coherentes) | `Assets/Editor/ConstructorFICCT.cs`, `Assets/Scripts/LimiteEscenario.cs`, `Assets/Scripts/Emergencia/ZonaSegura.cs` |
+| 2. >= 20 personas con NavMesh, actividad previa a la alarma, evacuación variada y persona desorientada | `Assets/Scripts/Emergencia/PersonaEvacuando.cs`, `Assets/Scripts/Emergencia/ActividadPersona.cs`, `Assets/Scripts/Emergencia/PersonaRescatable.cs`, `Assets/Editor/ConstructorFICCT.cs` |
+| 3. >= 3 atrapados/heridos guiados con `E`, pulsador de alarma, puerta cortafuego, HUD y pantalla de resultados | `Assets/Scripts/Emergencia/IInteractuable.cs`, `Assets/Scripts/Emergencia/InteraccionJugador.cs`, `Assets/Scripts/Emergencia/PersonaRescatable.cs`, `Assets/Scripts/Emergencia/PulsadorAlarma.cs`, `Assets/Scripts/Emergencia/PuertaCortafuego.cs`, `Assets/Scripts/Emergencia/PuntoEncuentroInteractuable.cs`, `Assets/Scripts/Emergencia/GestorSimulacro.cs`, `Assets/Scripts/Emergencia/HudSimulacro.cs`, `Assets/Scripts/Emergencia/PantallaResultados.cs` |
+| 4. Extintor recogible con raycast + partículas (apaga fuegos pequeños, no los grandes) | `Assets/Scripts/Emergencia/ExtintorRecogible.cs`, `Assets/Scripts/Emergencia/ExtintorJugador.cs`, `Assets/Scripts/Emergencia/Fuego.cs` |
+| 5. Propagación de fuego + daño por humo más rápido de pie que agachado | `Assets/Scripts/Emergencia/PropagacionFuego.cs`, `Assets/Scripts/Emergencia/Fuego.cs`, `Assets/Scripts/Emergencia/HumoAmbiente.cs`, `Assets/Scripts/Emergencia/DanoHumo.cs`, `Assets/Scripts/ControladorPrimeraPersona.cs`, `Assets/Scripts/Emergencia/SaludJugador.cs` |
+| 6. Ruta bloqueada con `NavMeshObstacle` (carving) y recálculo de agentes manteniendo libre la Salida de Emergencia | `Assets/Scripts/Emergencia/RutaBloqueada.cs`, `Assets/Scripts/Emergencia/PersonaEvacuando.cs`, `Assets/Editor/ConstructorFICCT.cs` |
+| 7. Señales de salida en Shader Graph (normal/emergencia/bloqueada) y corte de luces normales con luces de emergencia | `Assets/Shaders/SenalSalida.shadergraph`, `Assets/Scripts/Emergencia/SenalSalida.cs`, `Assets/Scripts/Emergencia/LucesAlarma.cs`, `Assets/Scripts/Emergencia/GestorEmergencia.cs` |
+| Extra: Build Windows x64 (`Build/Simulacro.exe`) e ignorado en Git | `Assets/Editor/BuildJuego.cs`, `.gitignore` |
