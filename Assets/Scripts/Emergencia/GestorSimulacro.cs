@@ -42,6 +42,7 @@ public class GestorSimulacro : MonoBehaviour
     {
         Instancia = this;
         Time.timeScale = 1f;
+        AudioListener.pause = false;
     }
 
     void OnDestroy()
@@ -150,7 +151,7 @@ public class GestorSimulacro : MonoBehaviour
 
     void Update()
     {
-        if (Terminado)
+        if (Terminado || MenuPausa.EstaPausado)
         {
             return;
         }
@@ -243,8 +244,14 @@ public class GestorSimulacro : MonoBehaviour
         if (interaccionJugador != null) interaccionJugador.enabled = false;
         if (extintorJugador != null) extintorJugador.enabled = false;
 
+        if (MenuPausa.Instancia != null)
+        {
+            MenuPausa.Instancia.CerrarPorFinSimulacro();
+        }
+
         Cursor.lockState = CursorLockMode.None;
         Cursor.visible = true;
+        AudioListener.pause = false;
         Time.timeScale = 0f;
 
         if (pantallaResultados != null)

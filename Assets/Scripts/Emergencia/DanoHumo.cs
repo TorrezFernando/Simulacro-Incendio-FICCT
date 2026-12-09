@@ -81,6 +81,11 @@ public class DanoHumo : MonoBehaviour
         }
 
         NivelHumo = Mathf.Clamp01((transcurrido - segundosHastaHumoDenso) / Mathf.Max(1f, segundosRampaHumo));
+        // Coincide con la intensidad visible del humo en el piso del jugador sin superar nunca las tasas originales.
+        if (GestorHumo.Instancia != null)
+        {
+            NivelHumo = Mathf.Min(NivelHumo, GestorHumo.Instancia.ObtenerIntensidadEnPosicion(transform.position));
+        }
         if (NivelHumo <= 0.05f)
         {
             return;

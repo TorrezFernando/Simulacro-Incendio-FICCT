@@ -18,6 +18,11 @@ public class InteraccionJugador : MonoBehaviour
 
     void Update()
     {
+        if (MenuPausa.EstaPausado || Time.timeScale <= 0f)
+        {
+            return;
+        }
+
         objetivoActual = BuscarInteractuable();
 
         if (objetivoActual != null && objetivoActual.PuedeInteractuar

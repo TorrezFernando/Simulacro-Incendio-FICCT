@@ -15,6 +15,7 @@ public class HumoAmbiente : MonoBehaviour
 
     bool activo;
     bool nieblaIniciada;
+    bool controladoExternamente;
     float tiempoInicioNiebla;
 
     void Start()
@@ -35,7 +36,7 @@ public class HumoAmbiente : MonoBehaviour
 
     public void Activar()
     {
-        if (activo)
+        if (activo || controladoExternamente)
         {
             return;
         }
@@ -56,8 +57,34 @@ public class HumoAmbiente : MonoBehaviour
         RenderSettings.fogDensity = 0f;
     }
 
+    // Permite que GestorHumo sincronice la niebla global con su curva única 0..1.
+    public void EstablecerControlExterno(bool externo)
+    {
+        controladoExternamente = externo;
+    }
+
+    public void AplicarIntensidad(float intensidad)
+    {
+        intensidad = Mathf.Clamp01(intensidad);
+        if (intensidad <= 0.001f)
+        {
+            RenderSettings.fog = false;
+            RenderSettings.fogDensity = 0f;
+            return;
+        }
+
+        RenderSettings.fog = true;
+        RenderSettings.fogMode = FogMode.ExponentialSquared;
+        RenderSettings.fogColor = colorHumo;
+        RenderSettings.fogDensity = densidadMaxima * intensidad;
+    }
+
     void Update()
     {
+        if (controladoExternamente)
+        {
+            return;
+        }
         if (!activo || Time.time < tiempoInicioNiebla)
         {
             return;

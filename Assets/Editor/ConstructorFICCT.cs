@@ -55,6 +55,7 @@ public static class ConstructorFICCT
         public Material indicadorAyuda;
         public Material espuma;
         public Material particulaFuego;
+        public Material particulaHumo;
     }
 
     [MenuItem("FICCT/Construir escenario")]
@@ -85,6 +86,7 @@ public static class ConstructorFICCT
         GameObject raizSenales = new GameObject("SenalesSalida");
         GameObject raizLuces = new GameObject("Iluminacion");
         GameObject raizFuegos = new GameObject("Fuegos");
+        GameObject raizHumo = new GameObject("HumoEdificio");
         GameObject raizPersonas = new GameObject("Personas");
         GameObject raizPuntos = new GameObject("PuntosNavegacion");
         GameObject raizSistemas = new GameObject("SistemasEmergencia");
@@ -114,9 +116,12 @@ public static class ConstructorFICCT
         ConstruirPuertasAulas(raizPuertasAulas.transform, mat);
         ConstruirExtintores(raizInteractuables.transform, capaInteractuable, mat);
 
-        // 7. Fuegos iniciales, propagación y ruta bloqueada (Salida Principal).
+        // 7. Fuegos iniciales, propagación, humo en pasillos/escaleras y ruta bloqueada (Salida Principal).
         List<Fuego> focosPropagacion = new List<Fuego>();
         ConstruirFuegos(raizFuegos.transform, focosPropagacion);
+        List<ParticleSystem> emisoresHumo = new List<ParticleSystem>();
+        List<int> pisosEmisoresHumo = new List<int>();
+        ConstruirHumoEdificio(raizHumo.transform, mat.particulaHumo, emisoresHumo, pisosEmisoresHumo);
         ConstruirRutaBloqueada(raizInteractuables.transform, raizFuegos.transform, mat, senalesSalidaPrincipal);
 
         // 8. Personas (24 en total: 20 con actividad normal + evacuación variada, 1 desorientada, 3 atrapadas/heridas).
@@ -128,11 +133,12 @@ public static class ConstructorFICCT
             out ExtintorJugador extintorJugador, out DanoHumo danoHumo);
 
         CrearInterfaz(salud, controlador, interaccion, extintorJugador, danoHumo,
-            out PantallaResultados pantallaResultados);
+            out PantallaResultados pantallaResultados, out RawImage vinetaHumo);
 
         // 10. Sistemas de emergencia y gestor del simulacro.
         ConfigurarSistemas(raizSistemas, sol, lucesNormales, lamparasNormales, lucesEmergencia,
-            mat.lamparaApagada, focosPropagacion, salud, controlador, interaccion, extintorJugador, pantallaResultados);
+            mat.lamparaApagada, mat.particulaHumo, focosPropagacion, emisoresHumo, pisosEmisoresHumo,
+            vinetaHumo, salud, controlador, interaccion, extintorJugador, pantallaResultados);
 
         // Guardar escena y ponerla primera en Build Settings.
         AsegurarCarpeta("Assets/Scenes");
@@ -182,7 +188,8 @@ public static class ConstructorFICCT
             chalecoAyuda = GuardarMaterial("Mat_ChalecoAyuda", lit, new Color(0.95f, 0.5f, 0.05f), 0.25f),
             indicadorAyuda = GuardarMaterial("Mat_IndicadorAyuda", unlit, new Color(1f, 0.65f, 0.05f), 0f),
             espuma = GuardarMaterial("Mat_EspumaExtintor", particulas, new Color(0.92f, 0.96f, 1f, 0.85f), 0f),
-            particulaFuego = GuardarMaterial("Mat_ParticulaFuego", particulas, new Color(1f, 0.45f, 0.08f, 0.85f), 0f)
+            particulaFuego = GuardarMaterial("Mat_ParticulaFuego", particulas, new Color(1f, 0.45f, 0.08f, 0.85f), 0f),
+            particulaHumo = GuardarMaterialParticulaHumo("Mat_ParticulaHumo", particulas)
         };
 
         return m;
@@ -236,6 +243,24 @@ public static class ConstructorFICCT
         if (mat.HasProperty("_ColorEstado")) mat.SetColor("_ColorEstado", new Color(0.05f, 0.78f, 0.22f, 1f));
         if (mat.HasProperty("_Velocidad")) mat.SetFloat("_Velocidad", 3f);
         if (mat.HasProperty("_Parpadeo")) mat.SetFloat("_Parpadeo", 0f);
+        EditorUtility.SetDirty(mat);
+        return mat;
+    }
+
+    static Material GuardarMaterialParticulaHumo(string nombre, Shader shader)
+    {
+        string ruta = $"{CarpetaMateriales}/{nombre}.mat";
+        Material mat = AssetDatabase.LoadAssetAtPath<Material>(ruta);
+        if (mat == null)
+        {
+            mat = new Material(shader);
+            AssetDatabase.CreateAsset(mat, ruta);
+        }
+        else
+        {
+            mat.shader = shader;
+        }
+        GestorHumo.ConfigurarMaterialTransparente(mat);
         EditorUtility.SetDirty(mat);
         return mat;
     }
@@ -924,6 +949,106 @@ public static class ConstructorFICCT
         return fuego;
     }
 
+    static void ConstruirHumoEdificio(Transform padre, Material matHumo,
+        List<ParticleSystem> emisores, List<int> pisosEmisores)
+    {
+        // Presupuesto máximo de humo en edificio: 4 pisos x (2x95 pasillo + 2x75 escaleras) = 1360 partículas máx.
+        // Sumado a los 8 focos de fuego (~570 máx), queda siempre muy por debajo de 2500 partículas vivas.
+        for (int piso = 0; piso < Pisos; piso++)
+        {
+            float y = piso * AlturaPiso;
+
+            emisores.Add(CrearEmisorHumoZona(padre, $"Humo_P{piso + 1}_PasilloOeste",
+                new Vector3(-6f, y + 2.35f, 0f), new Vector3(11f, 0.9f, 3.2f), matHumo, 95));
+            pisosEmisores.Add(piso);
+
+            emisores.Add(CrearEmisorHumoZona(padre, $"Humo_P{piso + 1}_PasilloEste",
+                new Vector3(6f, y + 2.35f, 0f), new Vector3(11f, 0.9f, 3.2f), matHumo, 95));
+            pisosEmisores.Add(piso);
+
+            emisores.Add(CrearEmisorHumoZona(padre, $"Humo_P{piso + 1}_EscOeste",
+                new Vector3(-15f, y + 2.3f, 0f), new Vector3(4.8f, 1.2f, 14f), matHumo, 75));
+            pisosEmisores.Add(piso);
+
+            emisores.Add(CrearEmisorHumoZona(padre, $"Humo_P{piso + 1}_EscEste",
+                new Vector3(15f, y + 2.3f, 0f), new Vector3(4.8f, 1.2f, 14f), matHumo, 75));
+            pisosEmisores.Add(piso);
+        }
+    }
+
+    static ParticleSystem CrearEmisorHumoZona(Transform padre, string nombre, Vector3 pos,
+        Vector3 tamanoCaja, Material matHumo, int maxParticulas)
+    {
+        GameObject obj = new GameObject(nombre);
+        obj.transform.SetParent(padre, false);
+        obj.transform.position = pos;
+        obj.layer = 0;
+
+        ParticleSystem ps = obj.AddComponent<ParticleSystem>();
+        ParticleSystem.MainModule main = ps.main;
+        main.playOnAwake = false;
+        main.loop = true;
+        main.duration = 10f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(5.5f, 7.5f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.04f, 0.14f);
+        main.startSize = new ParticleSystem.MinMaxCurve(1.4f, 2.2f);
+        main.startRotation = new ParticleSystem.MinMaxCurve(0f, Mathf.PI * 2f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(0.32f, 0.32f, 0.34f, 0.25f),
+            new Color(0.18f, 0.18f, 0.20f, 0.25f));
+        main.maxParticles = maxParticulas;
+        main.simulationSpace = ParticleSystemSimulationSpace.World;
+        main.cullingMode = ParticleSystemCullingMode.Automatic;
+
+        ParticleSystem.EmissionModule em = ps.emission;
+        em.rateOverTime = 0f;
+
+        ParticleSystem.ShapeModule shape = ps.shape;
+        shape.enabled = true;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        shape.scale = tamanoCaja;
+
+        ParticleSystem.VelocityOverLifetimeModule vel = ps.velocityOverLifetime;
+        vel.enabled = true;
+        vel.space = ParticleSystemSimulationSpace.World;
+        vel.x = new ParticleSystem.MinMaxCurve(-0.22f, 0.22f);
+        vel.y = new ParticleSystem.MinMaxCurve(-0.04f, 0.08f);
+        vel.z = new ParticleSystem.MinMaxCurve(-0.18f, 0.18f);
+
+        ParticleSystem.RotationOverLifetimeModule rot = ps.rotationOverLifetime;
+        rot.enabled = true;
+        rot.z = new ParticleSystem.MinMaxCurve(-0.25f, 0.25f);
+
+        ParticleSystem.SizeOverLifetimeModule tam = ps.sizeOverLifetime;
+        tam.enabled = true;
+        tam.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.Linear(0f, 0.7f, 1f, 1.35f));
+
+        ParticleSystem.ColorOverLifetimeModule col = ps.colorOverLifetime;
+        col.enabled = true;
+        Gradient grad = new Gradient();
+        grad.SetKeys(
+            new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(0.88f, 0.88f, 0.9f), 1f) },
+            new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.18f), new GradientAlphaKey(0.85f, 0.72f), new GradientAlphaKey(0f, 1f) }
+        );
+        col.color = grad;
+
+        ParticleSystem.CollisionModule colision = ps.collision;
+        colision.enabled = false;
+        ParticleSystem.LightsModule luces = ps.lights;
+        luces.enabled = false;
+        ParticleSystem.NoiseModule ruido = ps.noise;
+        ruido.enabled = false;
+
+        ParticleSystemRenderer r = obj.GetComponent<ParticleSystemRenderer>();
+        r.sharedMaterial = matHumo;
+        r.shadowCastingMode = ShadowCastingMode.Off;
+        r.receiveShadows = false;
+        r.maxParticleSize = 0.85f;
+        r.motionVectorGenerationMode = MotionVectorGenerationMode.ForceNoMotion;
+
+        return ps;
+    }
+
     static void ConstruirRutaBloqueada(Transform padre, Transform padreFuegos, PaletaMateriales mat, List<SenalSalida> senalesSalidaPrincipal)
     {
         // Bloquea la Salida Principal (X = 0, Z = -10) tras sonar la alarma.
@@ -1258,7 +1383,7 @@ public static class ConstructorFICCT
 
     static void CrearInterfaz(SaludJugador salud, ControladorPrimeraPersona controlador,
         InteraccionJugador interaccion, ExtintorJugador extintor, DanoHumo danoHumo,
-        out PantallaResultados pantallaResultados)
+        out PantallaResultados pantallaResultados, out RawImage vinetaHumo)
     {
         // EventSystem compatible con el nuevo Input System.
         GameObject evSys = new GameObject("EventSystem");
@@ -1281,6 +1406,18 @@ public static class ConstructorFICCT
         canvasObj.AddComponent<GraphicRaycaster>();
 
         Transform tc = canvasObj.transform;
+
+        // Viñeta/oscurecimiento de humo en pantalla (controlada por GestorHumo).
+        GameObject vinetaObj = new GameObject("VinetaHumo");
+        vinetaObj.transform.SetParent(tc, false);
+        RectTransform rtVineta = vinetaObj.AddComponent<RectTransform>();
+        rtVineta.anchorMin = Vector2.zero;
+        rtVineta.anchorMax = Vector2.one;
+        rtVineta.offsetMin = Vector2.zero;
+        rtVineta.offsetMax = Vector2.zero;
+        vinetaHumo = vinetaObj.AddComponent<RawImage>();
+        vinetaHumo.color = new Color(0.12f, 0.12f, 0.14f, 0f);
+        vinetaHumo.raycastTarget = false;
 
         // Pantalla roja al quemarse (SaludJugador).
         Image pantallaRoja = CrearPanel(tc, "PantallaRoja", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0.85f, 0.05f, 0.05f, 0f));
@@ -1341,6 +1478,15 @@ public static class ConstructorFICCT
         AsignarObjeto(hud, "textoAviso", txtAviso);
         AsignarObjeto(hud, "panelAviso", panelAviso.gameObject);
 
+        // Menú de pausa (Esc) — se coloca antes de PantallaResultados para que resultados siempre quede arriba.
+        GameObject panelPausaRaiz = CrearInterfazMenuPausa(tc, fuente,
+            out GameObject panelPausaPrincipal, out GameObject panelPausaOpciones,
+            out Button btnContinuar, out Button btnOpciones, out Button btnReiniciarPausa, out Button btnSalir,
+            out Slider sliderVolumen, out Text txtValorVolumen,
+            out Slider sliderSensibilidad, out Text txtValorSensibilidad,
+            out Button btnCalidadBaja, out Button btnCalidadMedia, out Button btnCalidadAlta,
+            out Text txtCalidadActual, out Button btnVolverOpciones);
+
         // Pantalla de resultados (oculta al iniciar).
         Image fondoRes = CrearPanel(tc, "PantallaResultadosPanel", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero, new Color(0f, 0f, 0f, 0.82f));
         Image tarjeta = CrearPanel(fondoRes.transform, "TarjetaResultados", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(820f, 600f), new Color(0.11f, 0.13f, 0.17f, 0.96f));
@@ -1366,6 +1512,187 @@ public static class ConstructorFICCT
         AsignarObjeto(pantallaResultados, "textoResumen", txtResumen);
         AsignarObjeto(pantallaResultados, "textoMisiones", txtMisionesRes);
         AsignarObjeto(pantallaResultados, "botonReiniciar", btnReiniciar);
+
+        MenuPausa menuPausa = canvasObj.AddComponent<MenuPausa>();
+        AsignarObjeto(menuPausa, "controlador", controlador);
+        AsignarObjeto(menuPausa, "interaccion", interaccion);
+        AsignarObjeto(menuPausa, "extintor", extintor);
+        AsignarObjeto(menuPausa, "pantallaResultados", pantallaResultados);
+        AsignarObjeto(menuPausa, "panelRaiz", panelPausaRaiz);
+        AsignarObjeto(menuPausa, "panelPrincipal", panelPausaPrincipal);
+        AsignarObjeto(menuPausa, "panelOpciones", panelPausaOpciones);
+        AsignarObjeto(menuPausa, "botonContinuar", btnContinuar);
+        AsignarObjeto(menuPausa, "botonOpciones", btnOpciones);
+        AsignarObjeto(menuPausa, "botonReiniciar", btnReiniciarPausa);
+        AsignarObjeto(menuPausa, "botonSalir", btnSalir);
+        AsignarObjeto(menuPausa, "sliderVolumen", sliderVolumen);
+        AsignarObjeto(menuPausa, "textoValorVolumen", txtValorVolumen);
+        AsignarObjeto(menuPausa, "sliderSensibilidad", sliderSensibilidad);
+        AsignarObjeto(menuPausa, "textoValorSensibilidad", txtValorSensibilidad);
+        AsignarObjeto(menuPausa, "botonCalidadBaja", btnCalidadBaja);
+        AsignarObjeto(menuPausa, "botonCalidadMedia", btnCalidadMedia);
+        AsignarObjeto(menuPausa, "botonCalidadAlta", btnCalidadAlta);
+        AsignarObjeto(menuPausa, "textoCalidadActual", txtCalidadActual);
+        AsignarObjeto(menuPausa, "botonVolver", btnVolverOpciones);
+    }
+
+    static GameObject CrearInterfazMenuPausa(Transform canvas, Font fuente,
+        out GameObject panelPrincipal, out GameObject panelOpciones,
+        out Button btnContinuar, out Button btnOpciones, out Button btnReiniciar, out Button btnSalir,
+        out Slider sliderVolumen, out Text txtValorVolumen,
+        out Slider sliderSensibilidad, out Text txtValorSensibilidad,
+        out Button btnCalidadBaja, out Button btnCalidadMedia, out Button btnCalidadAlta,
+        out Text txtCalidadActual, out Button btnVolver)
+    {
+        Image fondoPausa = CrearPanel(canvas, "PanelPausa", Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero,
+            new Color(0f, 0f, 0f, 0.78f));
+
+        // Tarjeta principal de pausa.
+        Image tarjetaPrincipal = CrearPanel(fondoPausa.transform, "TarjetaPausaPrincipal",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(520f, 470f),
+            new Color(0.11f, 0.13f, 0.17f, 0.96f));
+        panelPrincipal = tarjetaPrincipal.gameObject;
+
+        CrearTexto(tarjetaPrincipal.transform, "TituloPausa", "PAUSA", fuente, 40, TextAnchor.MiddleCenter, Color.white,
+            new Vector2(0f, 0.80f), new Vector2(1f, 0.96f), new Vector2(20f, 0f), new Vector2(-20f, 0f));
+        CrearTexto(tarjetaPrincipal.transform, "SubtituloPausa", "Simulacro de Evacuación FICCT", fuente, 18,
+            TextAnchor.MiddleCenter, new Color(0.76f, 0.80f, 0.86f),
+            new Vector2(0f, 0.72f), new Vector2(1f, 0.82f), new Vector2(20f, 0f), new Vector2(-20f, 0f));
+
+        btnContinuar = CrearBotonColor(tarjetaPrincipal.transform, "BotonContinuar", "CONTINUAR", fuente,
+            new Vector2(0.5f, 0.61f), new Vector2(360f, 54f), new Color(0.16f, 0.56f, 0.82f, 1f));
+        btnOpciones = CrearBotonColor(tarjetaPrincipal.transform, "BotonOpciones", "OPCIONES", fuente,
+            new Vector2(0.5f, 0.46f), new Vector2(360f, 54f), new Color(0.20f, 0.28f, 0.38f, 1f));
+        btnReiniciar = CrearBotonColor(tarjetaPrincipal.transform, "BotonReiniciarPausa", "REINICIAR SIMULACRO", fuente,
+            new Vector2(0.5f, 0.31f), new Vector2(360f, 54f), new Color(0.24f, 0.30f, 0.38f, 1f));
+        btnSalir = CrearBotonColor(tarjetaPrincipal.transform, "BotonSalir", "SALIR", fuente,
+            new Vector2(0.5f, 0.16f), new Vector2(360f, 54f), new Color(0.58f, 0.18f, 0.18f, 1f));
+
+        CrearTexto(tarjetaPrincipal.transform, "AyudaPausa", "Esc / Start: reanudar   |   Flechas / Mando: navegar",
+            fuente, 15, TextAnchor.MiddleCenter, new Color(0.68f, 0.72f, 0.78f),
+            new Vector2(0f, 0.02f), new Vector2(1f, 0.09f), new Vector2(16f, 0f), new Vector2(-16f, 0f));
+
+        // Tarjeta de opciones (oculta hasta pulsar Opciones).
+        Image tarjetaOpciones = CrearPanel(fondoPausa.transform, "TarjetaPausaOpciones",
+            new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(640f, 520f),
+            new Color(0.11f, 0.13f, 0.17f, 0.96f));
+        panelOpciones = tarjetaOpciones.gameObject;
+
+        CrearTexto(tarjetaOpciones.transform, "TituloOpciones", "OPCIONES", fuente, 36, TextAnchor.MiddleCenter, Color.white,
+            new Vector2(0f, 0.84f), new Vector2(1f, 0.97f), new Vector2(20f, 0f), new Vector2(-20f, 0f));
+
+        // Fila 1: Volumen general.
+        CrearTexto(tarjetaOpciones.transform, "EtiquetaVolumen", "Volumen general", fuente, 21, TextAnchor.MiddleLeft, Color.white,
+            new Vector2(0.08f, 0.72f), new Vector2(0.72f, 0.81f), Vector2.zero, Vector2.zero);
+        txtValorVolumen = CrearTexto(tarjetaOpciones.transform, "ValorVolumen", "100%", fuente, 21, TextAnchor.MiddleRight,
+            new Color(0.55f, 0.88f, 1f), new Vector2(0.72f, 0.72f), new Vector2(0.92f, 0.81f), Vector2.zero, Vector2.zero);
+        sliderVolumen = CrearSliderOpcion(tarjetaOpciones.transform, "SliderVolumen", 0f, 1f, 1f,
+            new Vector2(0.08f, 0.64f), new Vector2(0.92f, 0.71f));
+
+        // Fila 2: Sensibilidad del mouse.
+        CrearTexto(tarjetaOpciones.transform, "EtiquetaSensibilidad", "Sensibilidad del mouse", fuente, 21, TextAnchor.MiddleLeft, Color.white,
+            new Vector2(0.08f, 0.51f), new Vector2(0.72f, 0.60f), Vector2.zero, Vector2.zero);
+        txtValorSensibilidad = CrearTexto(tarjetaOpciones.transform, "ValorSensibilidad", "0.12", fuente, 21, TextAnchor.MiddleRight,
+            new Color(0.55f, 0.88f, 1f), new Vector2(0.72f, 0.51f), new Vector2(0.92f, 0.60f), Vector2.zero, Vector2.zero);
+        sliderSensibilidad = CrearSliderOpcion(tarjetaOpciones.transform, "SliderSensibilidad", 0.03f, 0.40f, 0.12f,
+            new Vector2(0.08f, 0.43f), new Vector2(0.92f, 0.50f));
+
+        // Fila 3: Calidad gráfica (Baja / Media / Alta).
+        txtCalidadActual = CrearTexto(tarjetaOpciones.transform, "EtiquetaCalidad", "Calidad gráfica: Media", fuente, 21,
+            TextAnchor.MiddleLeft, Color.white, new Vector2(0.08f, 0.31f), new Vector2(0.92f, 0.39f), Vector2.zero, Vector2.zero);
+
+        Color colorCalidad = new Color(0.18f, 0.24f, 0.32f, 1f);
+        btnCalidadBaja = CrearBotonColor(tarjetaOpciones.transform, "BotonCalidadBaja", "BAJA", fuente,
+            new Vector2(0.22f, 0.24f), new Vector2(155f, 48f), colorCalidad);
+        btnCalidadMedia = CrearBotonColor(tarjetaOpciones.transform, "BotonCalidadMedia", "MEDIA", fuente,
+            new Vector2(0.50f, 0.24f), new Vector2(155f, 48f), new Color(0.16f, 0.56f, 0.82f, 1f));
+        btnCalidadAlta = CrearBotonColor(tarjetaOpciones.transform, "BotonCalidadAlta", "ALTA", fuente,
+            new Vector2(0.78f, 0.24f), new Vector2(155f, 48f), colorCalidad);
+
+        // Botón Volver.
+        btnVolver = CrearBotonColor(tarjetaOpciones.transform, "BotonVolver", "VOLVER", fuente,
+            new Vector2(0.5f, 0.09f), new Vector2(280f, 52f), new Color(0.22f, 0.30f, 0.40f, 1f));
+
+        panelOpciones.SetActive(false);
+        fondoPausa.gameObject.SetActive(false);
+        return fondoPausa.gameObject;
+    }
+
+    static Slider CrearSliderOpcion(Transform padre, string nombre, float min, float max, float valorInicial,
+        Vector2 anchorMin, Vector2 anchorMax)
+    {
+        GameObject sliderObj = new GameObject(nombre);
+        sliderObj.transform.SetParent(padre, false);
+        RectTransform rt = sliderObj.AddComponent<RectTransform>();
+        rt.anchorMin = anchorMin;
+        rt.anchorMax = anchorMax;
+        rt.offsetMin = Vector2.zero;
+        rt.offsetMax = Vector2.zero;
+
+        GameObject fondoObj = new GameObject("Background");
+        fondoObj.transform.SetParent(sliderObj.transform, false);
+        RectTransform rtFondo = fondoObj.AddComponent<RectTransform>();
+        rtFondo.anchorMin = new Vector2(0f, 0.28f);
+        rtFondo.anchorMax = new Vector2(1f, 0.72f);
+        rtFondo.offsetMin = Vector2.zero;
+        rtFondo.offsetMax = Vector2.zero;
+        Image imgFondo = fondoObj.AddComponent<Image>();
+        imgFondo.color = new Color(0.22f, 0.25f, 0.30f, 1f);
+
+        GameObject areaFill = new GameObject("FillArea");
+        areaFill.transform.SetParent(sliderObj.transform, false);
+        RectTransform rtAreaFill = areaFill.AddComponent<RectTransform>();
+        rtAreaFill.anchorMin = new Vector2(0f, 0.28f);
+        rtAreaFill.anchorMax = new Vector2(1f, 0.72f);
+        rtAreaFill.offsetMin = new Vector2(4f, 0f);
+        rtAreaFill.offsetMax = new Vector2(-4f, 0f);
+
+        GameObject fillObj = new GameObject("Fill");
+        fillObj.transform.SetParent(areaFill.transform, false);
+        RectTransform rtFill = fillObj.AddComponent<RectTransform>();
+        rtFill.anchorMin = Vector2.zero;
+        rtFill.anchorMax = Vector2.one;
+        rtFill.offsetMin = Vector2.zero;
+        rtFill.offsetMax = Vector2.zero;
+        Image imgFill = fillObj.AddComponent<Image>();
+        imgFill.color = new Color(0.16f, 0.56f, 0.82f, 1f);
+
+        GameObject areaHandle = new GameObject("HandleSlideArea");
+        areaHandle.transform.SetParent(sliderObj.transform, false);
+        RectTransform rtAreaHandle = areaHandle.AddComponent<RectTransform>();
+        rtAreaHandle.anchorMin = Vector2.zero;
+        rtAreaHandle.anchorMax = Vector2.one;
+        rtAreaHandle.offsetMin = new Vector2(12f, 0f);
+        rtAreaHandle.offsetMax = new Vector2(-12f, 0f);
+
+        GameObject handleObj = new GameObject("Handle");
+        handleObj.transform.SetParent(areaHandle.transform, false);
+        RectTransform rtHandle = handleObj.AddComponent<RectTransform>();
+        rtHandle.anchorMin = new Vector2(0f, 0f);
+        rtHandle.anchorMax = new Vector2(0f, 1f);
+        rtHandle.anchoredPosition = Vector2.zero;
+        rtHandle.sizeDelta = new Vector2(22f, 0f);
+        Image imgHandle = handleObj.AddComponent<Image>();
+        imgHandle.color = Color.white;
+
+        Slider slider = sliderObj.AddComponent<Slider>();
+        slider.interactable = true;
+        slider.targetGraphic = imgHandle;
+        slider.fillRect = rtFill;
+        slider.handleRect = rtHandle;
+        slider.minValue = min;
+        slider.maxValue = max;
+        slider.value = valorInicial;
+
+        ColorBlock cb = slider.colors;
+        cb.normalColor = new Color(0.90f, 0.94f, 0.98f, 1f);
+        cb.highlightedColor = new Color(0.55f, 0.88f, 1f, 1f);
+        cb.selectedColor = new Color(1f, 0.92f, 0.35f, 1f);
+        cb.pressedColor = new Color(0.35f, 0.72f, 0.95f, 1f);
+        cb.colorMultiplier = 1f;
+        cb.fadeDuration = 0.08f;
+        slider.colors = cb;
+        return slider;
     }
 
     static Slider CrearSliderVida(Transform padre)
@@ -1449,6 +1776,12 @@ public static class ConstructorFICCT
 
     static Button CrearBoton(Transform padre, string nombre, string etiqueta, Font fuente, Vector2 anchor, Vector2 tamano)
     {
+        return CrearBotonColor(padre, nombre, etiqueta, fuente, anchor, tamano, new Color(0.16f, 0.56f, 0.82f, 1f));
+    }
+
+    static Button CrearBotonColor(Transform padre, string nombre, string etiqueta, Font fuente,
+        Vector2 anchor, Vector2 tamano, Color colorBase)
+    {
         GameObject obj = new GameObject(nombre);
         obj.transform.SetParent(padre, false);
         RectTransform rt = obj.AddComponent<RectTransform>();
@@ -1458,10 +1791,18 @@ public static class ConstructorFICCT
         rt.sizeDelta = tamano;
 
         Image img = obj.AddComponent<Image>();
-        img.color = new Color(0.16f, 0.56f, 0.82f, 1f);
+        img.color = Color.white;
 
         Button btn = obj.AddComponent<Button>();
         btn.targetGraphic = img;
+        ColorBlock cb = btn.colors;
+        cb.normalColor = colorBase;
+        cb.highlightedColor = Color.Lerp(colorBase, Color.white, 0.22f);
+        cb.selectedColor = Color.Lerp(colorBase, Color.white, 0.28f);
+        cb.pressedColor = colorBase * 0.8f;
+        cb.colorMultiplier = 1f;
+        cb.fadeDuration = 0.08f;
+        btn.colors = cb;
 
         CrearTexto(obj.transform, "TextoBoton", etiqueta, fuente, 22, TextAnchor.MiddleCenter, Color.white,
             Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -1474,7 +1815,8 @@ public static class ConstructorFICCT
 
     static void ConfigurarSistemas(GameObject raiz, Light sol, List<Light> lucesNormales,
         List<Renderer> lamparasNormales, List<Light> lucesEmergencia, Material matApagado,
-        List<Fuego> focosPropagacion, SaludJugador salud, ControladorPrimeraPersona controlador,
+        Material matParticulaHumo, List<Fuego> focosPropagacion, List<ParticleSystem> emisoresHumo,
+        List<int> pisosEmisoresHumo, RawImage vinetaHumo, SaludJugador salud, ControladorPrimeraPersona controlador,
         InteraccionJugador interaccion, ExtintorJugador extintorJugador, PantallaResultados pantallaResultados)
     {
         AudioSource sirena = raiz.AddComponent<AudioSource>();
@@ -1490,12 +1832,27 @@ public static class ConstructorFICCT
         AsignarFloat(emergencia, "segundosAlarmaAutomatica", 45f);
         AsignarObjeto(emergencia, "sirena", sirena);
 
-        // Humo ambiente sincronizado con DanoHumo: no cubre el edificio en los primeros 60 s del incendio.
+        // Humo ambiente sincronizado con GestorHumo y DanoHumo: no cubre el punto de inicio en los primeros 60 s.
         HumoAmbiente humo = raiz.AddComponent<HumoAmbiente>();
         AsignarBool(humo, "escucharGestor", true);
         AsignarFloat(humo, "retrasoSegundos", 60f);
         AsignarFloat(humo, "densidadMaxima", 0.04f);
         AsignarFloat(humo, "segundosHastaMaximo", 60f);
+
+        // Curva única 0..1 que sincroniza partículas de pasillos/escaleras, niebla global y viñeta HUD.
+        GestorHumo gestorHumo = raiz.AddComponent<GestorHumo>();
+        AsignarObjeto(gestorHumo, "humoAmbiente", humo);
+        AsignarObjeto(gestorHumo, "controladorJugador", controlador);
+        AsignarObjeto(gestorHumo, "vinetaHumo", vinetaHumo);
+        AsignarObjeto(gestorHumo, "materialHumo", matParticulaHumo);
+        AsignarArrayObjetos(gestorHumo, "emisoresHumo", emisoresHumo);
+        AsignarArrayInts(gestorHumo, "pisosEmisores", pisosEmisoresHumo);
+        AsignarFloat(gestorHumo, "retrasoInicio", 60f);
+        AsignarFloat(gestorHumo, "segundosHastaMaximo", 60f);
+        AsignarFloat(gestorHumo, "retrasoPiso3", 10f);
+        AsignarFloat(gestorHumo, "retrasoPiso4", 20f);
+        AsignarFloat(gestorHumo, "alturaPiso", AlturaPiso);
+        AsignarBounds(gestorHumo, "zonaInterior", new Bounds(new Vector3(0f, 7f, 0f), new Vector3(38f, 16f, 20.5f)));
 
         LucesAlarma lucesAlarma = raiz.AddComponent<LucesAlarma>();
         AsignarArrayObjetos(lucesAlarma, "luces", lucesEmergencia);
@@ -1671,6 +2028,21 @@ public static class ConstructorFICCT
             for (int i = 0; i < valores.Count; i++)
             {
                 sp.GetArrayElementAtIndex(i).objectReferenceValue = valores[i];
+            }
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+    }
+
+    static void AsignarArrayInts(Object objetivo, string propiedad, IList<int> valores)
+    {
+        SerializedObject so = new SerializedObject(objetivo);
+        SerializedProperty sp = so.FindProperty(propiedad);
+        if (sp != null && sp.isArray)
+        {
+            sp.arraySize = valores.Count;
+            for (int i = 0; i < valores.Count; i++)
+            {
+                sp.GetArrayElementAtIndex(i).intValue = valores[i];
             }
             so.ApplyModifiedPropertiesWithoutUndo();
         }

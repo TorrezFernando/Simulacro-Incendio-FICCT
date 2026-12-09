@@ -16,6 +16,8 @@ public class PantallaResultados : MonoBehaviour
 
     bool visible;
 
+    public bool Visible => visible;
+
     void Awake()
     {
         if (panelRaiz != null)
@@ -96,6 +98,7 @@ public class PantallaResultados : MonoBehaviour
 
     public void Reiniciar()
     {
+        AudioListener.pause = false;
         Time.timeScale = 1f;
         SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
     }

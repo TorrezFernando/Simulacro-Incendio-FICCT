@@ -48,6 +48,12 @@ public class ExtintorJugador : MonoBehaviour
 
     void Update()
     {
+        if (MenuPausa.EstaPausado || Time.timeScale <= 0f)
+        {
+            ActualizarParticulas(false);
+            return;
+        }
+
         if (!tieneExtintor)
         {
             return;

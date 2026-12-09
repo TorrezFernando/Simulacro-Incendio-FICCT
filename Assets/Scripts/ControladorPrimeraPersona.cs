@@ -37,6 +37,11 @@ public class ControladorPrimeraPersona : MonoBehaviour
     float alturaCamaraDePie;
 
     public bool Agachado { get; private set; }
+    public float Sensibilidad
+    {
+        get => sensibilidad;
+        set => sensibilidad = Mathf.Clamp(value, 0.02f, 0.5f);
+    }
 
     void Awake()
     {
@@ -55,8 +60,11 @@ public class ControladorPrimeraPersona : MonoBehaviour
         Habilitar(accionMover);
         Habilitar(accionMirar);
         Habilitar(accionCorrer);
-        Cursor.lockState = CursorLockMode.Locked;
-        Cursor.visible = false;
+        if (!MenuPausa.EstaPausado)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
     }
 
     void OnDisable()
@@ -67,6 +75,10 @@ public class ControladorPrimeraPersona : MonoBehaviour
 
     void Update()
     {
+        if (MenuPausa.EstaPausado || Time.timeScale <= 0f)
+        {
+            return;
+        }
         Mirar();
         Agacharse();
         Mover();
