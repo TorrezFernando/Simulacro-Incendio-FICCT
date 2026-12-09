@@ -69,27 +69,16 @@ public class DanoHumo : MonoBehaviour
             return;
         }
 
-        if (tiempoInicioIncendio < 0f)
-        {
-            tiempoInicioIncendio = Time.time;
-        }
-
-        float transcurrido = Time.time - tiempoInicioIncendio;
-        if (transcurrido < segundosHastaHumoDenso)
+        // El humo baja desde el techo (CapaHumo): solo daña si la cabeza está dentro de la capa.
+        if (CapaHumo.Instancia == null || controlador.Camara == null)
         {
             return;
         }
-
-        NivelHumo = Mathf.Clamp01((transcurrido - segundosHastaHumoDenso) / Mathf.Max(1f, segundosRampaHumo));
-        // Coincide con la intensidad visible del humo en el piso del jugador sin superar nunca las tasas originales.
-        if (GestorHumo.Instancia != null)
-        {
-            NivelHumo = Mathf.Min(NivelHumo, GestorHumo.Instancia.ObtenerIntensidadEnPosicion(transform.position));
-        }
-        if (NivelHumo <= 0.05f)
+        if (!CapaHumo.Instancia.CabezaEnHumo(transform.position, controlador.Camara.position.y, out float profundidad))
         {
             return;
         }
+        NivelHumo = Mathf.Clamp01(0.25f + profundidad / 1.2f);
 
         EnHumo = true;
         float danoBase = controlador.Agachado ? danoAgachadoPorSegundo : danoDePiePorSegundo;

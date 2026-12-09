@@ -36,6 +36,17 @@ public class ControladorPrimeraPersona : MonoBehaviour
     float pieCapsula;          // distancia del pivote al pie de la cápsula
     float alturaCamaraDePie;
 
+    [Header("Caídas")]
+    [SerializeField] float caidaMinimaDanina = 2.5f;     // metros; una caída mayor es un golpe grave
+
+    bool enAire;
+    float alturaInicioCaida;
+
+    public Transform Camara => camara;
+    public float FactorVelocidad { get; set; } = 1f;
+    public bool PuedeCorrer { get; set; } = true;
+    public event System.Action<float> AlAterrizar;
+
     public bool Agachado { get; private set; }
     public float Sensibilidad
     {
@@ -132,7 +143,8 @@ public class ControladorPrimeraPersona : MonoBehaviour
     void Mover()
     {
         Vector2 entrada = LeerMover();
-        float velocidad = Agachado ? velocidadAgachado : (LeerCorrer() ? velocidadCorrer : velocidadCaminar);
+        float velocidad = Agachado ? velocidadAgachado : (LeerCorrer() && PuedeCorrer ? velocidadCorrer : velocidadCaminar);
+        velocidad *= FactorVelocidad;   // lo baja EstadoJugador con poca vida o con la cabeza en el humo
 
         // Convierte la tecla pulsada en una dirección según hacia dónde mira el jugador.
         Vector3 direccion = transform.right * entrada.x + transform.forward * entrada.y;
@@ -147,6 +159,31 @@ public class ControladorPrimeraPersona : MonoBehaviour
         movimiento.y = velocidadVertical;
 
         controlador.Move(movimiento * Time.deltaTime);
+        DetectarCaida();
+    }
+
+    // Mide cuánto cayó el jugador desde que dejó de pisar el suelo; si fue mucho, avisa al aterrizar.
+    void DetectarCaida()
+    {
+        if (!controlador.isGrounded)
+        {
+            if (!enAire)
+            {
+                enAire = true;
+                alturaInicioCaida = transform.position.y;
+            }
+            alturaInicioCaida = Mathf.Max(alturaInicioCaida, transform.position.y);
+            return;
+        }
+        if (enAire)
+        {
+            enAire = false;
+            float caida = alturaInicioCaida - transform.position.y;
+            if (caida >= caidaMinimaDanina)
+            {
+                AlAterrizar?.Invoke(caida);
+            }
+        }
     }
 
     // CharacterController impide mover al jugador directamente: se apaga, se mueve y se enciende.
@@ -156,6 +193,7 @@ public class ControladorPrimeraPersona : MonoBehaviour
         transform.position = posicion;
         controlador.enabled = true;
         velocidadVertical = 0f;
+        enAire = false;
     }
 
     // --- Lectura de entrada: Input Actions si existen, si no teclado/ratón directo ---

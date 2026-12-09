@@ -72,6 +72,21 @@ public class SaludJugador : MonoBehaviour
         }
     }
 
+    float proximoGolpeEstructural;
+
+    // Golpe grave (techo que cae, caída de un piso): quita una fracción de la vida máxima.
+    // Tras un golpe hay 4 s de gracia para que no lo repita un mismo derrumbe. Devuelve true si lo aplicó.
+    public bool RecibirGolpeEstructural(float fraccionDeVidaMaxima)
+    {
+        if (derrotado || Time.time < proximoGolpeEstructural)
+        {
+            return false;
+        }
+        proximoGolpeEstructural = Time.time + 4f;
+        RecibirDano(vidaMaxima * fraccionDeVidaMaxima);
+        return true;
+    }
+
     void Update()
     {
         if (derrotado)

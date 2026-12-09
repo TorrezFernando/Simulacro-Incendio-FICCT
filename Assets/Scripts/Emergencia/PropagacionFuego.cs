@@ -6,7 +6,7 @@ using UnityEngine;
 public class PropagacionFuego : MonoBehaviour
 {
     [SerializeField] Fuego[] focosSecundarios;
-    [SerializeField] float intervaloSegundos = 35f;
+    [SerializeField] float intervaloSegundos = 15f;
 
     Coroutine rutina;
 

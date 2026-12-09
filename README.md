@@ -15,11 +15,17 @@ Simulador en primera persona de evacuación ante incendio en el edificio de la F
 | Moverse | `W`, `A`, `S`, `D` |
 | Mirar | Ratón |
 | Correr | `Shift` izquierdo |
-| Agacharse (reduce daño por humo) | `C` o `Ctrl` izquierdo |
+| Agacharse (el humo baja desde el techo; agachado se respira mejor) | `C` (mantener) o `Ctrl` izquierdo |
+| Pausa (continuar, opciones, reiniciar, salir) | `Esc` |
 | Interactuar (alarma, puerta, extintor, guiar personas, finalizar) | `E` |
 | Usar extintor (mantener) | Clic izquierdo |
 | Finalizar simulacro estando en el patio (si faltan misiones) | `F` |
 | Reiniciar desde pantalla de resultados | Botón **Reiniciar** o tecla `R` |
+
+## Peligros durante la emergencia
+- **Humo desde el techo** (`Assets/Scripts/Emergencia/CapaHumo.cs`): en cada piso se forma una capa bajo el techo que va bajando; los pisos de arriba se llenan antes. Con la cabeza dentro no se puede correr, se camina más lento y se pierde vida (`DanoHumo.cs`). Agachado (`C`) la cabeza queda por debajo un buen rato.
+- **Poca vida** (`EstadoJugador.cs`): menos velocidad, sin correr con menos de la mitad de vida, y la vista se oscurece y se nubla.
+- **Derrumbes** (`DerrumbeEstructural.cs`): caen pedazos del techo y se hunden baldosas del piso (`LosaFragil_*`, creadas en `ConstructorFICCT.cs`) en los pisos 2 a 4. Un golpe de techo o caer a un piso inferior quita la mitad de la vida máxima. Los escombros y huecos llevan `NavMeshObstacle` con carving y las personas recalculan su ruta. Escaleras, salidas y patio no se derrumban.
 
 ## Misiones del simulacro
 

@@ -18,7 +18,7 @@ public class LimiteEscenario : MonoBehaviour
         if (!limites.Contains(transform.position))
         {
             controlador.Teletransportar(puntoInicio);
-            Debug.Log("El jugador volvió al punto de inicio.");
+            Debug.Log($"El jugador volvió al punto de inicio. (t={Time.time:F0}s, salió desde {transform.position})");
         }
     }
 

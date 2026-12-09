@@ -279,8 +279,24 @@ public static class ConstructorFICCT
             Transform t = contPiso.transform;
 
             // Losa central (aulas + pasillo: X -12..+12, Z -10..+10).
-            CrearCaja("LosaCentral", new Vector3(0f, y - GrosorLosa * 0.5f, 0f),
-                new Vector3(24f, GrosorLosa, 20f), t, capa, mat.piso);
+            if (piso == 0)
+            {
+                CrearCaja("LosaCentral", new Vector3(0f, y - GrosorLosa * 0.5f, 0f),
+                    new Vector3(24f, GrosorLosa, 20f), t, capa, mat.piso);
+            }
+            else
+            {
+                // En los pisos 2 a 4 la losa son baldosas de 4x4 m: DerrumbeEstructural hunde algunas durante la emergencia.
+                for (int ix = 0; ix < 6; ix++)
+                {
+                    for (int iz = 0; iz < 5; iz++)
+                    {
+                        CrearCaja($"LosaFragil_{piso + 1}_{ix}_{iz}",
+                            new Vector3(-10f + 4f * ix, y - GrosorLosa * 0.5f, -8f + 4f * iz),
+                            new Vector3(3.98f, GrosorLosa, 3.98f), t, capa, mat.piso);
+                    }
+                }
+            }
 
             // Escaleras Oeste (principal) y Este (emergencia).
             ConstruirEscaleraPiso(t, piso, y, -1f, capa, mat);
@@ -896,29 +912,29 @@ public static class ConstructorFICCT
         // Focos que encienden al iniciar el incendio (crecimiento moderado para ~3 min de evacuación):
         // 1. Fuego GRANDE en Laboratorio de Redes (Piso 2) - no se apaga con extintor.
         CrearFocoFuego(prefabFuego, padre, "Fuego_Grande_LabPiso2", new Vector3(9.6f, AlturaPiso, -6.2f),
-            encenderConIncendio: true, esGrande: true, escalaInicial: 1.75f, escalaMaxima: 2.1f, crecimiento: 0.005f);
+            encenderConIncendio: true, esGrande: true, escalaInicial: 1.75f, escalaMaxima: 2.1f, crecimiento: 0.015f);
 
         // 2. Fuego PEQUEÑO en pasillo Piso 2 - apagable con extintor (crece lento).
         CrearFocoFuego(prefabFuego, padre, "Fuego_Pequeno_PasilloP2", new Vector3(4.2f, AlturaPiso, -0.5f),
-            encenderConIncendio: true, esGrande: false, escalaInicial: 0.75f, escalaMaxima: 1.6f, crecimiento: 0.004f);
+            encenderConIncendio: true, esGrande: false, escalaInicial: 0.75f, escalaMaxima: 1.6f, crecimiento: 0.012f);
 
         // 3. Fuego PEQUEÑO en pasillo Piso 1 - apagable con extintor.
         CrearFocoFuego(prefabFuego, padre, "Fuego_Pequeno_PasilloP1", new Vector3(-5.2f, 0f, 0.6f),
-            encenderConIncendio: true, esGrande: false, escalaInicial: 0.75f, escalaMaxima: 1.6f, crecimiento: 0.004f);
+            encenderConIncendio: true, esGrande: false, escalaInicial: 0.75f, escalaMaxima: 1.6f, crecimiento: 0.012f);
 
         // Focos secundarios que enciende PropagacionFuego con corrutinas durante el simulacro
         // (nunca bloquean la Escalera ni la Salida de Emergencia Este).
         focosPropagacion.Add(CrearFocoFuego(prefabFuego, padre, "Fuego_Prop_Aula204", new Vector3(0f, AlturaPiso, 5.5f),
-            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.005f));
+            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.015f));
 
         focosPropagacion.Add(CrearFocoFuego(prefabFuego, padre, "Fuego_Prop_PasilloP3", new Vector3(4.5f, AlturaPiso * 2f, 0.5f),
-            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.005f));
+            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.015f));
 
         focosPropagacion.Add(CrearFocoFuego(prefabFuego, padre, "Fuego_Prop_LabP1", new Vector3(0.5f, 0f, 6.5f),
-            encenderConIncendio: false, esGrande: true, escalaInicial: 1.6f, escalaMaxima: 2.0f, crecimiento: 0.005f));
+            encenderConIncendio: false, esGrande: true, escalaInicial: 1.6f, escalaMaxima: 2.0f, crecimiento: 0.015f));
 
         focosPropagacion.Add(CrearFocoFuego(prefabFuego, padre, "Fuego_Prop_PasilloP4", new Vector3(3.5f, AlturaPiso * 3f, 0.5f),
-            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.005f));
+            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.015f));
     }
 
     static Fuego CrearFocoFuego(GameObject prefab, Transform padre, string nombre, Vector3 pos,
@@ -1080,7 +1096,7 @@ public static class ConstructorFICCT
         GameObject prefabFuego = AssetDatabase.LoadAssetAtPath<GameObject>(RutaPrefabFuego);
         Fuego fuegoBloqueo = CrearFocoFuego(prefabFuego, padreFuegos, "Fuego_DerrumbeSalidaPrincipal",
             new Vector3(0f, 0f, -9.4f), encenderConIncendio: false, esGrande: true,
-            escalaInicial: 1.65f, escalaMaxima: 1.9f, crecimiento: 0.005f);
+            escalaInicial: 1.65f, escalaMaxima: 1.9f, crecimiento: 0.015f);
 
         RutaBloqueada ruta = bloqueo.AddComponent<RutaBloqueada>();
         AsignarFloat(ruta, "segundosTrasAlarma", 10f);
@@ -1835,9 +1851,9 @@ public static class ConstructorFICCT
         // Humo ambiente sincronizado con GestorHumo y DanoHumo: no cubre el punto de inicio en los primeros 60 s.
         HumoAmbiente humo = raiz.AddComponent<HumoAmbiente>();
         AsignarBool(humo, "escucharGestor", true);
-        AsignarFloat(humo, "retrasoSegundos", 60f);
+        AsignarFloat(humo, "retrasoSegundos", 35f);
         AsignarFloat(humo, "densidadMaxima", 0.04f);
-        AsignarFloat(humo, "segundosHastaMaximo", 60f);
+        AsignarFloat(humo, "segundosHastaMaximo", 35f);
 
         // Curva única 0..1 que sincroniza partículas de pasillos/escaleras, niebla global y viñeta HUD.
         GestorHumo gestorHumo = raiz.AddComponent<GestorHumo>();
@@ -1847,8 +1863,8 @@ public static class ConstructorFICCT
         AsignarObjeto(gestorHumo, "materialHumo", matParticulaHumo);
         AsignarArrayObjetos(gestorHumo, "emisoresHumo", emisoresHumo);
         AsignarArrayInts(gestorHumo, "pisosEmisores", pisosEmisoresHumo);
-        AsignarFloat(gestorHumo, "retrasoInicio", 60f);
-        AsignarFloat(gestorHumo, "segundosHastaMaximo", 60f);
+        AsignarFloat(gestorHumo, "retrasoInicio", 35f);
+        AsignarFloat(gestorHumo, "segundosHastaMaximo", 35f);
         AsignarFloat(gestorHumo, "retrasoPiso3", 10f);
         AsignarFloat(gestorHumo, "retrasoPiso4", 20f);
         AsignarFloat(gestorHumo, "alturaPiso", AlturaPiso);
@@ -1870,7 +1886,7 @@ public static class ConstructorFICCT
 
         PropagacionFuego propagacion = raiz.AddComponent<PropagacionFuego>();
         AsignarArrayObjetos(propagacion, "focosSecundarios", focosPropagacion);
-        AsignarFloat(propagacion, "intervaloSegundos", 35f);
+        AsignarFloat(propagacion, "intervaloSegundos", 15f);
 
         GestorSimulacro simulacro = raiz.AddComponent<GestorSimulacro>();
         AsignarObjeto(simulacro, "saludJugador", salud);
