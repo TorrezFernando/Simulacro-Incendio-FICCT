@@ -29,6 +29,10 @@ public class ActividadPersona : MonoBehaviour
 
     void Start()
     {
+        if (persona != null)
+        {
+            persona.AsegurarAgenteEnNavMesh();
+        }
         if (puntosActividad != null && puntosActividad.Length > 0)
         {
             agente.speed = velocidadNormal;
@@ -53,7 +57,7 @@ public class ActividadPersona : MonoBehaviour
             return;
         }
 
-        if (puntosActividad == null || puntosActividad.Length == 0 || !agente.isOnNavMesh)
+        if (puntosActividad == null || puntosActividad.Length == 0 || !agente.enabled || !agente.isOnNavMesh)
         {
             return;
         }

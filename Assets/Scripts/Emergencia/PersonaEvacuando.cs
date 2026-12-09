@@ -54,10 +54,45 @@ public class PersonaEvacuando : MonoBehaviour
 
     void Start()
     {
+        AsegurarAgenteEnNavMesh();
         if (GestorEmergencia.Instancia != null)
         {
             GestorEmergencia.Instancia.AlSonarAlarma += AlSonarAlarma;
         }
+    }
+
+    // Defensa ante el orden de carga del NavMesh en builds: habilita y posiciona el agente sobre el NavMesh.
+    public bool AsegurarAgenteEnNavMesh()
+    {
+        if (agente == null)
+        {
+            agente = GetComponent<NavMeshAgent>();
+        }
+        if (agente == null)
+        {
+            return false;
+        }
+        if (!agente.enabled)
+        {
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hitInicial, 3f, NavMesh.AllAreas))
+            {
+                transform.position = hitInicial.position;
+            }
+            agente.enabled = true;
+        }
+        if (!agente.isOnNavMesh)
+        {
+            if (NavMesh.SamplePosition(transform.position, out NavMeshHit hit, 3f, NavMesh.AllAreas))
+            {
+                agente.Warp(hit.position);
+            }
+            if (!agente.isOnNavMesh)
+            {
+                agente.enabled = false;
+                agente.enabled = true;
+            }
+        }
+        return agente.isOnNavMesh;
     }
 
     void OnDestroy()
@@ -82,7 +117,7 @@ public class PersonaEvacuando : MonoBehaviour
         if (necesitaAyuda)
         {
             estado = Estado.EsperandoAyuda;
-            if (agente.isOnNavMesh) agente.ResetPath();
+            if (agente.enabled && agente.isOnNavMesh) agente.ResetPath();
             return;
         }
         estado = Estado.Evacuando;
@@ -111,7 +146,7 @@ public class PersonaEvacuando : MonoBehaviour
 
     void IrAlDestino()
     {
-        if (!agente.isOnNavMesh)
+        if (!agente.enabled || !agente.isOnNavMesh)
         {
             return;
         }
@@ -132,7 +167,7 @@ public class PersonaEvacuando : MonoBehaviour
                 ActualizarEvacuacion();
                 break;
             case Estado.Siguiendo:
-                if (lider != null && agente.isOnNavMesh && Time.time >= proximoRecalculo)
+                if (lider != null && agente.enabled && agente.isOnNavMesh && Time.time >= proximoRecalculo)
                 {
                     proximoRecalculo = Time.time + 0.3f;
                     agente.SetDestination(lider.position);
@@ -148,6 +183,11 @@ public class PersonaEvacuando : MonoBehaviour
 
     void ActualizarEvacuacion()
     {
+        if (!agente.enabled || !agente.isOnNavMesh)
+        {
+            return;
+        }
+
         if (!pasoPorIntermedio && puntoIntermedio != null)
         {
             bool llego = Vector3.Distance(transform.position, puntoIntermedio.position) < 2f;
@@ -175,7 +215,7 @@ public class PersonaEvacuando : MonoBehaviour
         estado = Estado.ASalvo;
         lider = null;
         agente.stoppingDistance = 0.5f;
-        if (agente.isOnNavMesh && puntoEncuentro != null)
+        if (agente.enabled && agente.isOnNavMesh && puntoEncuentro != null)
         {
             agente.SetDestination(puntoEncuentro.position);
         }
@@ -183,7 +223,9 @@ public class PersonaEvacuando : MonoBehaviour
 
     void Rebotar()
     {
-        float rapidez = agente.speed > 0f ? agente.velocity.magnitude / agente.speed : 0f;
+        float rapidez = agente != null && agente.enabled && agente.isOnNavMesh && agente.speed > 0f
+            ? agente.velocity.magnitude / agente.speed
+            : 0f;
         float rebote = Mathf.Abs(Mathf.Sin(Time.time * pasosPorSegundo * Mathf.PI)) * alturaRebote * rapidez;
         cuerpo.localPosition = positionCuerpo + Vector3.up * rebote;
     }

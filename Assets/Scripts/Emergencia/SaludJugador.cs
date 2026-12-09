@@ -8,10 +8,11 @@ using UnityEngine.UI;
 // Si la vida llega a 0, pierde.
 public class SaludJugador : MonoBehaviour
 {
+    // Balance final FICCT: vidaMaxima = 100, danoPorSegundo = 12 (fuego directo), segundosEnLlamas = 1.5 (~18 HP por roce).
     [Header("Vida")]
     [SerializeField] float vidaMaxima = 100f;
-    [SerializeField] float danoPorSegundo = 20f;
-    [SerializeField] float segundosEnLlamas = 2f;   // sigue ardiendo un rato después de salir del fuego
+    [SerializeField] float danoPorSegundo = 12f;
+    [SerializeField] float segundosEnLlamas = 1.5f;   // sigue ardiendo un rato después de salir del fuego
 
     [Header("Referencias")]
     [SerializeField] ControladorPrimeraPersona controlador;

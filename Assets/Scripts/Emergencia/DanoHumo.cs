@@ -3,14 +3,22 @@ using UnityEngine;
 // Aplica daño por inhalación de humo dentro del edificio cuando el incendio está activo.
 // El jugador pierde vida mucho más rápido de pie que agachado.
 // Cerrar una puerta cortafuego reduce la intensidad del humo.
+// Balance final FICCT:
+//   segundosHastaHumoDenso = 60 s (el humo denso no cubre el punto de inicio en los primeros 60 s),
+//   segundosRampaHumo = 45 s (subida gradual de densidad),
+//   danoDePiePorSegundo = 1.15, danoAgachadoPorSegundo = 0.30 (proporción ~3.83:1, igual que 4.2/1.1),
+//   factorPuertaCerrada = 0.55.
+//   Resultado: quieto al inicio (de pie, sin cerrar puerta) muere a ~116 s tras alarma automática (~160 s si alarma manual);
+//   moviéndose normal (puerta cerrada o agachado a ratos) tiene ~3 a 3.8 min de margen.
 public class DanoHumo : MonoBehaviour
 {
     [SerializeField] SaludJugador salud;
     [SerializeField] ControladorPrimeraPersona controlador;
     [SerializeField] Bounds zonaInterior = new Bounds(new Vector3(0f, 7f, 0f), new Vector3(38f, 16f, 21f));
-    [SerializeField] float segundosHastaHumoDenso = 6f;
-    [SerializeField] float danoDePiePorSegundo = 4.2f;
-    [SerializeField] float danoAgachadoPorSegundo = 1.1f;
+    [SerializeField] float segundosHastaHumoDenso = 60f;
+    [SerializeField] float segundosRampaHumo = 45f;
+    [SerializeField] float danoDePiePorSegundo = 1.15f;
+    [SerializeField] float danoAgachadoPorSegundo = 0.30f;
     [SerializeField] float factorPuertaCerrada = 0.55f;
 
     float tiempoInicioIncendio = -1f;
@@ -72,7 +80,7 @@ public class DanoHumo : MonoBehaviour
             return;
         }
 
-        NivelHumo = Mathf.Clamp01((transcurrido - segundosHastaHumoDenso) / 18f);
+        NivelHumo = Mathf.Clamp01((transcurrido - segundosHastaHumoDenso) / Mathf.Max(1f, segundosRampaHumo));
         if (NivelHumo <= 0.05f)
         {
             return;

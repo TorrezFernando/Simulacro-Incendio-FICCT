@@ -2,10 +2,11 @@ using System.Collections;
 using UnityEngine;
 
 // Propaga el incendio con el tiempo encendiendo focos nuevos en distintas zonas y pisos.
+// Balance final FICCT: intervaloSegundos = 35 (4 focos escalonados a los 35, 70, 105 y 140 s tras iniciar el incendio).
 public class PropagacionFuego : MonoBehaviour
 {
     [SerializeField] Fuego[] focosSecundarios;
-    [SerializeField] float intervaloSegundos = 15f;
+    [SerializeField] float intervaloSegundos = 35f;
 
     Coroutine rutina;
 

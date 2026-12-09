@@ -89,7 +89,7 @@ public static class ConstructorFICCT
         ConstruirEdificio(raizEdificio.transform, capaEscenario, mat);
 
         // 2. Hornear NavMesh sobre la estructura estática del edificio y patio.
-        HornearNavMesh(raizEdificio);
+        HornearNavMesh(capaEscenario);
 
         // 3. Punto de encuentro y ZonaSegura en el patio.
         Transform puntoEncuentro = CrearZonaSeguraYPatio(raizEdificio.transform, raizInteractuables.transform, capaInteractuable, mat);
@@ -445,14 +445,18 @@ public static class ConstructorFICCT
         }
     }
 
-    static void HornearNavMesh(GameObject raizEdificio)
+    static void HornearNavMesh(int capaEscenario)
     {
-        NavMeshSurface superficie = raizEdificio.AddComponent<NavMeshSurface>();
-        superficie.collectObjects = CollectObjects.Children;
+        GameObject raizNavMesh = new GameObject("NavMesh_FICCT");
+        raizNavMesh.transform.SetSiblingIndex(0);
+
+        SuperficieNavMeshTemprana superficie = raizNavMesh.AddComponent<SuperficieNavMeshTemprana>();
+        superficie.collectObjects = CollectObjects.All;
         superficie.useGeometry = NavMeshCollectGeometry.PhysicsColliders;
-        superficie.layerMask = ~0;
+        superficie.layerMask = 1 << capaEscenario;
         superficie.overrideVoxelSize = true;
         superficie.voxelSize = 0.12f;
+        Physics.SyncTransforms();
         superficie.BuildNavMesh();
 
         if (superficie.navMeshData != null)
@@ -780,32 +784,32 @@ public static class ConstructorFICCT
     {
         GameObject prefabFuego = AssetDatabase.LoadAssetAtPath<GameObject>(RutaPrefabFuego);
 
-        // Focos que encienden al iniciar el incendio:
+        // Focos que encienden al iniciar el incendio (crecimiento moderado para ~3 min de evacuación):
         // 1. Fuego GRANDE en Laboratorio de Redes (Piso 2) - no se apaga con extintor.
         CrearFocoFuego(prefabFuego, padre, "Fuego_Grande_LabPiso2", new Vector3(9.6f, AlturaPiso, -6.2f),
-            encenderConIncendio: true, esGrande: true, escalaInicial: 1.75f, escalaMaxima: 2.1f, crecimiento: 0.01f);
+            encenderConIncendio: true, esGrande: true, escalaInicial: 1.75f, escalaMaxima: 2.1f, crecimiento: 0.005f);
 
         // 2. Fuego PEQUEÑO en pasillo Piso 2 - apagable con extintor (crece lento).
         CrearFocoFuego(prefabFuego, padre, "Fuego_Pequeno_PasilloP2", new Vector3(4.2f, AlturaPiso, -0.5f),
-            encenderConIncendio: true, esGrande: false, escalaInicial: 0.75f, escalaMaxima: 1.6f, crecimiento: 0.008f);
+            encenderConIncendio: true, esGrande: false, escalaInicial: 0.75f, escalaMaxima: 1.6f, crecimiento: 0.004f);
 
         // 3. Fuego PEQUEÑO en pasillo Piso 1 - apagable con extintor.
         CrearFocoFuego(prefabFuego, padre, "Fuego_Pequeno_PasilloP1", new Vector3(-5.2f, 0f, 0.6f),
-            encenderConIncendio: true, esGrande: false, escalaInicial: 0.75f, escalaMaxima: 1.6f, crecimiento: 0.008f);
+            encenderConIncendio: true, esGrande: false, escalaInicial: 0.75f, escalaMaxima: 1.6f, crecimiento: 0.004f);
 
         // Focos secundarios que enciende PropagacionFuego con corrutinas durante el simulacro
         // (nunca bloquean la Escalera ni la Salida de Emergencia Este).
         focosPropagacion.Add(CrearFocoFuego(prefabFuego, padre, "Fuego_Prop_Aula204", new Vector3(0f, AlturaPiso, 5.5f),
-            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.012f));
+            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.005f));
 
         focosPropagacion.Add(CrearFocoFuego(prefabFuego, padre, "Fuego_Prop_PasilloP3", new Vector3(4.5f, AlturaPiso * 2f, 0.5f),
-            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.012f));
+            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.005f));
 
         focosPropagacion.Add(CrearFocoFuego(prefabFuego, padre, "Fuego_Prop_LabP1", new Vector3(0.5f, 0f, 6.5f),
-            encenderConIncendio: false, esGrande: true, escalaInicial: 1.6f, escalaMaxima: 2.0f, crecimiento: 0.01f));
+            encenderConIncendio: false, esGrande: true, escalaInicial: 1.6f, escalaMaxima: 2.0f, crecimiento: 0.005f));
 
         focosPropagacion.Add(CrearFocoFuego(prefabFuego, padre, "Fuego_Prop_PasilloP4", new Vector3(3.5f, AlturaPiso * 3f, 0.5f),
-            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.012f));
+            encenderConIncendio: false, esGrande: false, escalaInicial: 0.8f, escalaMaxima: 1.7f, crecimiento: 0.005f));
     }
 
     static Fuego CrearFocoFuego(GameObject prefab, Transform padre, string nombre, Vector3 pos,
@@ -867,7 +871,7 @@ public static class ConstructorFICCT
         GameObject prefabFuego = AssetDatabase.LoadAssetAtPath<GameObject>(RutaPrefabFuego);
         Fuego fuegoBloqueo = CrearFocoFuego(prefabFuego, padreFuegos, "Fuego_DerrumbeSalidaPrincipal",
             new Vector3(0f, 0f, -9.4f), encenderConIncendio: false, esGrande: true,
-            escalaInicial: 1.65f, escalaMaxima: 1.9f, crecimiento: 0.01f);
+            escalaInicial: 1.65f, escalaMaxima: 1.9f, crecimiento: 0.005f);
 
         RutaBloqueada ruta = bloqueo.AddComponent<RutaBloqueada>();
         AsignarFloat(ruta, "segundosTrasAlarma", 10f);
@@ -960,6 +964,13 @@ public static class ConstructorFICCT
 
         obj.name = nombre;
         obj.transform.position = pos;
+
+        // Se habilita en PersonaEvacuando.Start luego de que NavMesh_FICCT registre el NavMeshData en el build.
+        NavMeshAgent agente = obj.GetComponent<NavMeshAgent>();
+        if (agente != null)
+        {
+            agente.enabled = false;
+        }
         return obj;
     }
 
@@ -1086,10 +1097,14 @@ public static class ConstructorFICCT
         AsignarObjeto(limite, "controlador", controlador);
         AsignarBounds(limite, "limites", new Bounds(new Vector3(0f, 7f, -11f), new Vector3(54f, 22f, 48f)));
 
+        // Balance final FICCT: vida 100, fuego directo 12 HP/s durante 1.5 s al salir (~18 HP por roce).
         salud = jugador.AddComponent<SaludJugador>();
         AsignarObjeto(salud, "controlador", controlador);
         AsignarObjeto(salud, "llamasEnVista", psLlamas);
         AsignarObjeto(salud, "sonidoQuemadura", audioQuemadura);
+        AsignarFloat(salud, "vidaMaxima", 100f);
+        AsignarFloat(salud, "danoPorSegundo", 12f);
+        AsignarFloat(salud, "segundosEnLlamas", 1.5f);
 
         interaccion = jugador.AddComponent<InteraccionJugador>();
         AsignarObjeto(interaccion, "camara", camObj.transform);
@@ -1099,10 +1114,16 @@ public static class ConstructorFICCT
         AsignarObjeto(extintorJugador, "modeloEnMano", extMano);
         AsignarObjeto(extintorJugador, "chorroEspuma", psEspuma);
 
+        // Balance final de humo: 60 s sin humo denso al inicio, rampa 45 s, 1.15 HP/s de pie vs 0.30 HP/s agachado (proporción ~3.83:1), puerta x0.55.
         danoHumo = jugador.AddComponent<DanoHumo>();
         AsignarObjeto(danoHumo, "salud", salud);
         AsignarObjeto(danoHumo, "controlador", controlador);
         AsignarBounds(danoHumo, "zonaInterior", new Bounds(new Vector3(0f, 7f, 0f), new Vector3(38f, 16f, 20.5f)));
+        AsignarFloat(danoHumo, "segundosHastaHumoDenso", 60f);
+        AsignarFloat(danoHumo, "segundosRampaHumo", 45f);
+        AsignarFloat(danoHumo, "danoDePiePorSegundo", 1.15f);
+        AsignarFloat(danoHumo, "danoAgachadoPorSegundo", 0.30f);
+        AsignarFloat(danoHumo, "factorPuertaCerrada", 0.55f);
 
         return jugador;
     }
@@ -1370,10 +1391,12 @@ public static class ConstructorFICCT
         AsignarFloat(emergencia, "segundosAlarmaAutomatica", 45f);
         AsignarObjeto(emergencia, "sirena", sirena);
 
+        // Humo ambiente sincronizado con DanoHumo: no cubre el edificio en los primeros 60 s del incendio.
         HumoAmbiente humo = raiz.AddComponent<HumoAmbiente>();
         AsignarBool(humo, "escucharGestor", true);
-        AsignarFloat(humo, "densidadMaxima", 0.045f);
-        AsignarFloat(humo, "segundosHastaMaximo", 35f);
+        AsignarFloat(humo, "retrasoSegundos", 60f);
+        AsignarFloat(humo, "densidadMaxima", 0.04f);
+        AsignarFloat(humo, "segundosHastaMaximo", 60f);
 
         LucesAlarma lucesAlarma = raiz.AddComponent<LucesAlarma>();
         AsignarArrayObjetos(lucesAlarma, "luces", lucesEmergencia);
@@ -1391,7 +1414,7 @@ public static class ConstructorFICCT
 
         PropagacionFuego propagacion = raiz.AddComponent<PropagacionFuego>();
         AsignarArrayObjetos(propagacion, "focosSecundarios", focosPropagacion);
-        AsignarFloat(propagacion, "intervaloSegundos", 15f);
+        AsignarFloat(propagacion, "intervaloSegundos", 35f);
 
         GestorSimulacro simulacro = raiz.AddComponent<GestorSimulacro>();
         AsignarObjeto(simulacro, "saludJugador", salud);
