@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -34,21 +35,53 @@ public class InteraccionJugador : MonoBehaviour
         }
 
         Ray rayo = new Ray(camara.position, camara.forward);
-        if (Physics.Raycast(rayo, out RaycastHit impacto, distanciaMaxima, capas, QueryTriggerInteraction.Collide))
+        IInteractuable directo = BuscarEnImpactos(
+            Physics.RaycastAll(rayo, distanciaMaxima, capas, QueryTriggerInteraction.Collide));
+        if (directo != null)
         {
-            IInteractuable hallado = ExtraerInteractuable(impacto.collider);
+            return directo;
+        }
+
+        return BuscarEnImpactos(
+            Physics.SphereCastAll(rayo, radioAsistencia, distanciaMaxima, capas, QueryTriggerInteraction.Collide));
+    }
+
+    IInteractuable BuscarEnImpactos(RaycastHit[] impactos)
+    {
+        if (impactos == null || impactos.Length == 0)
+        {
+            return null;
+        }
+
+        Array.Sort(impactos, CompararDistancia);
+
+        for (int i = 0; i < impactos.Length; i++)
+        {
+            Collider col = impactos[i].collider;
+            if (col == null || col.transform.IsChildOf(transform) || col.transform == transform)
+            {
+                continue;
+            }
+
+            IInteractuable hallado = ExtraerInteractuable(col);
             if (hallado != null)
             {
                 return hallado;
             }
-        }
 
-        if (Physics.SphereCast(rayo, radioAsistencia, out RaycastHit impactoEsfera, distanciaMaxima, capas, QueryTriggerInteraction.Collide))
-        {
-            return ExtraerInteractuable(impactoEsfera.collider);
+            // Ignora triggers sin interacción (sensores de puertas, zonas, fuego); bloquea con geometría sólida.
+            if (!col.isTrigger)
+            {
+                return null;
+            }
         }
 
         return null;
+    }
+
+    static int CompararDistancia(RaycastHit a, RaycastHit b)
+    {
+        return a.distance.CompareTo(b.distance);
     }
 
     IInteractuable ExtraerInteractuable(Collider col)

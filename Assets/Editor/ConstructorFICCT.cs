@@ -44,6 +44,7 @@ public static class ConstructorFICCT
         public Material mueble;
         public Material pcPantalla;
         public Material puerta;
+        public Material puertaMadera;
         public Material pulsador;
         public Material extintor;
         public Material escombro;
@@ -77,6 +78,9 @@ public static class ConstructorFICCT
 
         // Contenedores de escena.
         GameObject raizEdificio = new GameObject("EdificioFICCT");
+        GameObject raizPuertasAulas = new GameObject("PuertasAulas");
+        NavMeshModifier modPuertasAulas = raizPuertasAulas.AddComponent<NavMeshModifier>();
+        modPuertasAulas.ignoreFromBuild = true;
         GameObject raizInteractuables = new GameObject("Interactuables");
         GameObject raizSenales = new GameObject("SenalesSalida");
         GameObject raizLuces = new GameObject("Iluminacion");
@@ -104,9 +108,10 @@ public static class ConstructorFICCT
         List<SenalSalida> senalesSalidaPrincipal = new List<SenalSalida>();
         ConstruirSenales(raizSenales.transform, mat, senalesSalidaPrincipal);
 
-        // 6. Pulsadores de alarma, puertas cortafuego y extintores.
+        // 6. Pulsadores de alarma, puertas cortafuego, puertas de aulas y extintores.
         ConstruirPulsadores(raizInteractuables.transform, capaInteractuable, mat);
         ConstruirPuertasCortafuego(raizInteractuables.transform, capaInteractuable, mat);
+        ConstruirPuertasAulas(raizPuertasAulas.transform, mat);
         ConstruirExtintores(raizInteractuables.transform, capaInteractuable, mat);
 
         // 7. Fuegos iniciales, propagación y ruta bloqueada (Salida Principal).
@@ -167,6 +172,7 @@ public static class ConstructorFICCT
             mueble = GuardarMaterial("Mat_Mueble", lit, new Color(0.52f, 0.37f, 0.24f), 0.2f),
             pcPantalla = GuardarMaterialEmisivo("Mat_PcPantalla", lit, new Color(0.12f, 0.28f, 0.45f), new Color(0.15f, 0.45f, 0.8f)),
             puerta = GuardarMaterial("Mat_PuertaCortafuego", lit, new Color(0.58f, 0.16f, 0.14f), 0.35f),
+            puertaMadera = GuardarMaterial("Mat_PuertaMadera", lit, new Color(0.46f, 0.28f, 0.14f), 0.28f),
             pulsador = GuardarMaterialEmisivo("Mat_Pulsador", lit, new Color(0.85f, 0.12f, 0.1f), new Color(0.6f, 0.05f, 0.05f)),
             extintor = GuardarMaterial("Mat_Extintor", lit, new Color(0.82f, 0.1f, 0.1f), 0.6f),
             escombro = GuardarMaterial("Mat_Escombro", lit, new Color(0.32f, 0.3f, 0.28f), 0.1f),
@@ -738,6 +744,84 @@ public static class ConstructorFICCT
         AsignarBool(puerta, "abierta", true);
     }
 
+    static void ConstruirPuertasAulas(Transform padre, PaletaMateriales mat)
+    {
+        const float anchoVano = 2.0f;
+        const float altoVano = 2.5f;
+        float[] centrosBays = { -8f, 0f, 8f };
+
+        for (int piso = 0; piso < Pisos; piso++)
+        {
+            float y = piso * AlturaPiso;
+            for (int b = 0; b < centrosBays.Length; b++)
+            {
+                float cx = centrosBays[b];
+
+                // Ala Sur (Z = -2): omite el Hall abierto de Piso 1 y la PuertaCortafuego del Lab de Redes (Piso 2).
+                bool esHallSurP1 = piso == 0 && b == 1;
+                bool esCortafuegoLabP2 = piso == 1 && b == 2;
+                if (!esHallSurP1 && !esCortafuegoLabP2)
+                {
+                    CrearPuertaAula(padre, $"PuertaAula_P{piso + 1}_Sur_{b + 1}",
+                        new Vector3(cx - anchoVano * 0.5f, y, -2.0f), anchoVano, altoVano, 90f, mat);
+                }
+
+                // Ala Norte (Z = +2): omite la PuertaCortafuego del Lab de Sistemas (Piso 1).
+                bool esCortafuegoLabP1 = piso == 0 && b == 1;
+                if (!esCortafuegoLabP1)
+                {
+                    CrearPuertaAula(padre, $"PuertaAula_P{piso + 1}_Norte_{b + 1}",
+                        new Vector3(cx - anchoVano * 0.5f, y, 2.0f), anchoVano, altoVano, -90f, mat);
+                }
+            }
+        }
+    }
+
+    static void CrearPuertaAula(Transform padre, string nombre, Vector3 posBisagra,
+        float anchoVano, float altoVano, float anguloAbierta, PaletaMateriales mat)
+    {
+        GameObject raiz = new GameObject(nombre);
+        raiz.transform.SetParent(padre, false);
+        raiz.transform.position = posBisagra;
+        raiz.layer = 0; // Fuera de capaEscenario para no afectar el NavMesh.
+
+        // Sensor de proximidad (~1.6 m a cada lado del vano).
+        BoxCollider sensor = raiz.AddComponent<BoxCollider>();
+        sensor.isTrigger = true;
+        sensor.center = new Vector3(anchoVano * 0.5f, altoVano * 0.5f, 0f);
+        sensor.size = new Vector3(anchoVano + 0.8f, altoVano, 3.2f);
+
+        GameObject pivote = new GameObject("PivoteHoja");
+        pivote.transform.SetParent(raiz.transform, false);
+        pivote.transform.localPosition = Vector3.zero;
+        pivote.layer = 0;
+
+        GameObject hoja = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        hoja.name = "HojaPuerta";
+        hoja.transform.SetParent(pivote.transform, false);
+        hoja.transform.localPosition = new Vector3(anchoVano * 0.5f, altoVano * 0.5f, 0f);
+        hoja.transform.localScale = new Vector3(anchoVano, altoVano - 0.02f, 0.08f);
+        hoja.layer = 0;
+        hoja.GetComponent<Renderer>().sharedMaterial = mat.puertaMadera;
+        Collider colHoja = hoja.GetComponent<Collider>();
+
+        GameObject manija = GameObject.CreatePrimitive(PrimitiveType.Cube);
+        manija.name = "Manija";
+        manija.transform.SetParent(pivote.transform, false);
+        manija.transform.localPosition = new Vector3(anchoVano - 0.24f, 1.02f, 0f);
+        manija.transform.localScale = new Vector3(0.18f, 0.06f, 0.18f);
+        manija.layer = 0;
+        Object.DestroyImmediate(manija.GetComponent<Collider>());
+        manija.GetComponent<Renderer>().sharedMaterial = mat.baranda;
+
+        PuertaAula puerta = raiz.AddComponent<PuertaAula>();
+        AsignarObjeto(puerta, "pivoteHoja", pivote.transform);
+        AsignarObjeto(puerta, "colisionadorHoja", colHoja);
+        AsignarFloat(puerta, "anguloAbierta", anguloAbierta);
+        AsignarFloat(puerta, "anguloCerrada", 0f);
+        AsignarFloat(puerta, "retardoCierre", 2f);
+    }
+
     static void ConstruirExtintores(Transform padre, int capa, PaletaMateriales mat)
     {
         // Extintores en pasillos de todos los pisos (el de Piso 2 cerca del jugador).
@@ -887,7 +971,10 @@ public static class ConstructorFICCT
 
     static void ConstruirPersonas(Transform padre, Transform padrePuntos, Transform puntoEncuentro, PaletaMateriales mat)
     {
-        GameObject prefabPersona = AssetDatabase.LoadAssetAtPath<GameObject>(RutaPrefabPersona);
+        GeneradorPersonasFICCT.PaletaPersonas paletaPersonas = GeneradorPersonasFICCT.PrepararPrefabsYMateriales(
+            mat.chalecoAyuda, out GameObject prefabHombre, out GameObject prefabMujer);
+        GameObject prefabRespaldo = AssetDatabase.LoadAssetAtPath<GameObject>(RutaPrefabPersona);
+        System.Random rngSkins = new System.Random(GeneradorPersonasFICCT.SemillaFija);
 
         // Puntos intermedios para variar las rutas de evacuación (escalera Oeste vs escalera Este y salidas).
         Transform rutaOesteP1 = CrearPunto(padrePuntos, "Ruta_Oeste_P1", new Vector3(-13.5f, 0f, 0f));
@@ -897,7 +984,7 @@ public static class ConstructorFICCT
 
         Transform[] intermedios = { rutaOesteP1, rutaEsteP1, rutaSalidaEmergencia, rutaSalidaPrincipal, null };
 
-        // 20 personas normales repartidas en aulas y pasillos de los 4 pisos (5 por piso).
+        // 20 personas normales repartidas en aulas y pasillos de los 4 pisos (5 por piso), alternando hombre/mujer.
         int contador = 0;
         for (int piso = 0; piso < Pisos; piso++)
         {
@@ -915,7 +1002,10 @@ public static class ConstructorFICCT
             {
                 contador++;
                 Vector3 pos = spawns[i];
-                GameObject personaObj = InstanciarPersona(prefabPersona, padre, $"Persona_{contador:00}_P{piso + 1}", pos);
+                bool esMujer = (contador % 2) == 0;
+                GameObject prefabElegido = (esMujer ? prefabMujer : prefabHombre) ?? prefabRespaldo;
+                GameObject personaObj = InstanciarPersona(prefabElegido, padre, $"Persona_{contador:00}_P{piso + 1}", pos);
+                GeneradorPersonasFICCT.AplicarVariacion(personaObj, rngSkins, paletaPersonas);
 
                 // Velocidad y retraso variados.
                 NavMeshAgent agente = personaObj.GetComponent<NavMeshAgent>();
@@ -942,18 +1032,18 @@ public static class ConstructorFICCT
             }
         }
 
-        // 4 personas que necesitan ayuda (1 desorientada + 3 atrapadas/heridas).
-        CrearPersonaNecesitada(prefabPersona, padre, puntoEncuentro, "Persona_Desorientada_P1",
-            new Vector3(-9.5f, 0f, -0.5f), "persona desorientada", mat);
+        // 4 personas que necesitan ayuda (1 desorientada + 3 atrapadas/heridas), alternando mujer/hombre.
+        CrearPersonaNecesitada(prefabMujer ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Desorientada_P1",
+            new Vector3(-9.5f, 0f, -0.5f), "persona desorientada", mat, rngSkins, paletaPersonas);
 
-        CrearPersonaNecesitada(prefabPersona, padre, puntoEncuentro, "Persona_Atrapada_P2",
-            new Vector3(-8.2f, AlturaPiso, -6.0f), "estudiante atrapado (Piso 2)", mat);
+        CrearPersonaNecesitada(prefabHombre ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Atrapada_P2",
+            new Vector3(-8.2f, AlturaPiso, -6.0f), "estudiante atrapado (Piso 2)", mat, rngSkins, paletaPersonas);
 
-        CrearPersonaNecesitada(prefabPersona, padre, puntoEncuentro, "Persona_Herida_P3",
-            new Vector3(0.0f, AlturaPiso * 2f, -6.0f), "persona herida (Piso 3)", mat);
+        CrearPersonaNecesitada(prefabMujer ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Herida_P3",
+            new Vector3(0.0f, AlturaPiso * 2f, -6.0f), "persona herida (Piso 3)", mat, rngSkins, paletaPersonas);
 
-        CrearPersonaNecesitada(prefabPersona, padre, puntoEncuentro, "Persona_Atrapada_P4",
-            new Vector3(-8.0f, AlturaPiso * 3f, -5.8f), "docente atrapado (Piso 4)", mat);
+        CrearPersonaNecesitada(prefabHombre ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Atrapada_P4",
+            new Vector3(-8.0f, AlturaPiso * 3f, -5.8f), "docente atrapado (Piso 4)", mat, rngSkins, paletaPersonas);
     }
 
     static GameObject InstanciarPersona(GameObject prefab, Transform padre, string nombre, Vector3 pos)
@@ -983,11 +1073,22 @@ public static class ConstructorFICCT
         agente.height = 1.8f;
         agente.speed = 4f;
 
+        CapsuleCollider col = raiz.AddComponent<CapsuleCollider>();
+        col.isTrigger = false;
+        col.radius = 0.3f;
+        col.height = 1.8f;
+        col.center = new Vector3(0f, 0.9f, 0f);
+
+        Rigidbody rb = raiz.AddComponent<Rigidbody>();
+        rb.isKinematic = true;
+        rb.useGravity = false;
+
         GameObject cuerpo = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         cuerpo.name = "Cuerpo";
         cuerpo.transform.SetParent(raiz.transform, false);
         cuerpo.transform.localPosition = new Vector3(0f, 0.9f, 0f);
         cuerpo.transform.localScale = new Vector3(0.5f, 0.9f, 0.5f);
+        Object.DestroyImmediate(cuerpo.GetComponent<Collider>());
 
         PersonaEvacuando ev = raiz.AddComponent<PersonaEvacuando>();
         AsignarObjeto(ev, "cuerpo", cuerpo.transform);
@@ -995,16 +1096,14 @@ public static class ConstructorFICCT
     }
 
     static void CrearPersonaNecesitada(GameObject prefab, Transform padre, Transform puntoEncuentro,
-        string nombre, Vector3 pos, string descripcion, PaletaMateriales mat)
+        string nombre, Vector3 pos, string descripcion, PaletaMateriales mat,
+        System.Random rngSkins, GeneradorPersonasFICCT.PaletaPersonas paletaPersonas)
     {
         GameObject obj = InstanciarPersona(prefab, padre, nombre, pos);
+        GeneradorPersonasFICCT.AplicarVariacion(obj, rngSkins, paletaPersonas);
 
-        // Diferencia visualmente a las personas que requieren ayuda (chaleco naranja + marcador superior).
-        Renderer cuerpoRenderer = obj.GetComponentInChildren<Renderer>();
-        if (cuerpoRenderer != null)
-        {
-            cuerpoRenderer.sharedMaterial = mat.chalecoAyuda;
-        }
+        // Diferencia visualmente a las personas que requieren ayuda (hijo Chaleco naranja + marcador superior).
+        GeneradorPersonasFICCT.ActivarChaleco(obj, mat.chalecoAyuda);
 
         GameObject indicador = GameObject.CreatePrimitive(PrimitiveType.Sphere);
         indicador.name = "IndicadorAyuda";
