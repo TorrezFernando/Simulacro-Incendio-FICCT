@@ -385,8 +385,12 @@ public static class ConstructorFICCT
             new Vector3(3f, GrosorLosa, 5f), padre, capa, mat.piso);
 
         // Baranda lateral junto al hueco de la rampa para evitar caídas accidentales.
-        CrearCaja($"{prefijo}_Baranda", new Vector3(xBaranda, y + 0.55f, 0f),
-            new Vector3(0.15f, 1.1f, 10f), padre, capa, mat.baranda);
+        // En la planta baja no hay hueco debajo, así que no lleva esta baranda.
+        if (piso > 0)
+        {
+            CrearCaja($"{prefijo}_Baranda", new Vector3(xBaranda, y + 0.55f, 0f),
+                new Vector3(0.15f, 1.1f, 10f), padre, capa, mat.baranda);
+        }
 
         // En el último piso cerramos el borde sur del hueco de rampa (no hay rampa que suba desde allí).
         if (piso == Pisos - 1)
@@ -407,6 +411,12 @@ public static class ConstructorFICCT
 
             GameObject rampa = CrearCaja($"{prefijo}_Rampa", pos, new Vector3(2.9f, GrosorLosa, largo), padre, capa, mat.rampa);
             rampa.transform.rotation = rot;
+
+            // Baranda inclinada en el lado abierto de la rampa (el del descanso lateral): evita caerse mientras se sube o se baja.
+            Vector3 superficie = pos + normal * (GrosorLosa * 0.5f);
+            Vector3 posBaranda = new Vector3(xBaranda, superficie.y, superficie.z) + normal * 0.55f;
+            GameObject barandaRampa = CrearCaja($"{prefijo}_BarandaRampa", posBaranda, new Vector3(0.15f, 1.1f, largo), padre, capa, mat.baranda);
+            barandaRampa.transform.rotation = rot;
         }
 
         // Muros de cierre de la caja de escalera.
@@ -768,6 +778,46 @@ public static class ConstructorFICCT
         CrearPuertaCortafuego(padre, "PuertaCortafuego_LabPiso1", new Vector3(-1.0f, 0f, 2.0f), -90f, capa, mat);
     }
 
+    // Cartel "PUERTA CORTAFUEGO" visible por ambos lados y baliza roja luminosa para reconocerla desde lejos.
+    static void CrearCartelPuertaCortafuego(Transform raiz, PaletaMateriales mat)
+    {
+        GameObject baliza = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        baliza.name = "BalizaPuertaCortafuego";
+        baliza.transform.SetParent(raiz, false);
+        baliza.transform.localPosition = new Vector3(1.0f, 2.95f, 0f);
+        baliza.transform.localScale = Vector3.one * 0.28f;
+        Object.DestroyImmediate(baliza.GetComponent<Collider>());
+        baliza.GetComponent<Renderer>().sharedMaterial = mat.pulsador;
+
+        GameObject luz = new GameObject("LuzBaliza");
+        luz.transform.SetParent(raiz, false);
+        luz.transform.localPosition = new Vector3(1.0f, 2.8f, 0f);
+        Light l = luz.AddComponent<Light>();
+        l.type = LightType.Point;
+        l.color = new Color(1f, 0.15f, 0.1f);
+        l.range = 7f;
+        l.intensity = 2.2f;
+        l.shadows = LightShadows.None;
+
+        Font fuente = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        for (int lado = -1; lado <= 1; lado += 2)
+        {
+            GameObject texto = new GameObject(lado < 0 ? "CartelDelante" : "CartelDetras");
+            texto.transform.SetParent(raiz, false);
+            texto.transform.localPosition = new Vector3(1.0f, 2.62f, 0.09f * lado);
+            texto.transform.localRotation = Quaternion.Euler(0f, lado < 0 ? 0f : 180f, 0f);
+            TextMesh tm = texto.AddComponent<TextMesh>();
+            tm.text = "PUERTA\nCORTAFUEGO";
+            tm.font = fuente;
+            tm.fontSize = 60;
+            tm.characterSize = 0.045f;
+            tm.anchor = TextAnchor.MiddleCenter;
+            tm.alignment = TextAlignment.Center;
+            tm.color = new Color(1f, 0.9f, 0.2f);
+            texto.GetComponent<MeshRenderer>().sharedMaterial = fuente.material;
+        }
+    }
+
     static void CrearPuertaCortafuego(Transform padre, string nombre, Vector3 posBisagra, float anguloAbierta, int capa, PaletaMateriales mat)
     {
         GameObject raiz = new GameObject(nombre);
@@ -803,6 +853,8 @@ public static class ConstructorFICCT
         obstaculo.carving = true;
         obstaculo.carveOnlyStationary = false;
         obstaculo.enabled = false;
+
+        CrearCartelPuertaCortafuego(raiz.transform, mat);
 
         PuertaCortafuego puerta = raiz.AddComponent<PuertaCortafuego>();
         AsignarObjeto(puerta, "pivoteHoja", pivote.transform);
