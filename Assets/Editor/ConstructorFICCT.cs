@@ -114,6 +114,7 @@ public static class ConstructorFICCT
         ConstruirPulsadores(raizInteractuables.transform, capaInteractuable, mat);
         ConstruirPuertasCortafuego(raizInteractuables.transform, capaInteractuable, mat);
         ConstruirPuertasAulas(raizPuertasAulas.transform, mat);
+        ConstruirPerimetroSeguro();
         ConstruirExtintores(raizInteractuables.transform, capaInteractuable, mat);
 
         // 7. Fuegos iniciales, propagación, humo en pasillos/escaleras y ruta bloqueada (Salida Principal).
@@ -490,6 +491,31 @@ public static class ConstructorFICCT
             CrearCaja($"{nombre}_Dintel", new Vector3(xCentroVano, y + altoVano + altoDintel * 0.5f, z),
                 new Vector3(anchoVano, altoDintel, GrosorPared), padre, capa, mat);
         }
+    }
+
+    // Red de seguridad mínima: muros invisibles alrededor de todo el conjunto (edificio + patio) y un suelo
+    // exterior bajo la escena, para que nadie salga del mapa ni caiga al vacío. Se crea DESPUÉS del horneado del NavMesh.
+    static void ConstruirPerimetroSeguro()
+    {
+        GameObject raiz = new GameObject("PerimetroSeguro");
+        const float alto = 26f;
+        const float yCentro = 8f;
+        CrearBarreraInvisible(raiz.transform, "Norte", new Vector3(0f, yCentro, 11.6f), new Vector3(54f, alto, 1f));
+        CrearBarreraInvisible(raiz.transform, "Sur", new Vector3(0f, yCentro, -33.6f), new Vector3(54f, alto, 1f));
+        CrearBarreraInvisible(raiz.transform, "Este", new Vector3(26.6f, yCentro, -11f), new Vector3(1f, alto, 46f));
+        CrearBarreraInvisible(raiz.transform, "Oeste", new Vector3(-26.6f, yCentro, -11f), new Vector3(1f, alto, 46f));
+        CrearBarreraInvisible(raiz.transform, "Cielo", new Vector3(0f, yCentro + alto * 0.5f + 0.5f, -11f), new Vector3(54f, 1f, 46f));
+        // Suelo exterior (su cara superior queda en y = -0.02), fuera del horneado del NavMesh.
+        CrearBarreraInvisible(raiz.transform, "SueloExterior", new Vector3(0f, -0.52f, -11f), new Vector3(54f, 1f, 46f));
+    }
+
+    static void CrearBarreraInvisible(Transform padre, string nombre, Vector3 centro, Vector3 tamano)
+    {
+        GameObject obj = new GameObject($"Barrera_{nombre}");
+        obj.transform.SetParent(padre, false);
+        obj.transform.position = centro;
+        BoxCollider caja = obj.AddComponent<BoxCollider>();
+        caja.size = tamano;
     }
 
     static void HornearNavMesh(int capaEscenario)
