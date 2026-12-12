@@ -121,11 +121,7 @@ public static partial class ConstructorFICCT
         }
 
         // Mobiliario.
-        CrearCaja("MesaDocentes", new Vector3(-19.5f, 0.4f, 6f), new Vector3(3f, 0.8f, 1.2f), t, capa, mat.mueble);
-        CrearCaja("EstanteBiblio_1", new Vector3(4f, 0.9f, 8.4f), new Vector3(5f, 1.8f, 0.5f), t, capa, mat.mueble);
-        CrearCaja("EstanteBiblio_2", new Vector3(11f, 0.9f, 8.4f), new Vector3(5f, 1.8f, 0.5f), t, capa, mat.mueble);
-        CrearCaja("MesaBiblio_1", new Vector3(4f, 0.4f, 5.2f), new Vector3(2.4f, 0.8f, 1.1f), t, capa, mat.mueble);
-        CrearCaja("MesaBiblio_2", new Vector3(13f, 0.4f, 5.2f), new Vector3(2.4f, 0.8f, 1.1f), t, capa, mat.mueble);
+        foreach (Ambiente a in ambientes) AmueblarRecinto(t, a, y, mat);
     }
 
     static void ConstruirPisoSuperior(Transform t, int k, int capa, PaletaMateriales mat)
@@ -250,6 +246,7 @@ public static partial class ConstructorFICCT
         {
             if (a.nombre.StartsWith("Aula")) AmueblarAula(t, a, y, false, mat);
             else if (a.nombre == "LAB REDES") AmueblarAula(t, a, y, true, mat);
+            else AmueblarRecinto(t, a, y, mat);
         }
     }
 

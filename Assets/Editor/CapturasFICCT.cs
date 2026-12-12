@@ -41,6 +41,9 @@ public static class CapturasFICCT
         Sacar(carpeta, "14_esquina_oeste", new Vector3(-36f, 4f, -24f), new Vector3(-20f, 7f, 0f));
         Sacar(carpeta, "15_aula_P2", new Vector3(0.8f, 7f + 1.7f, 2.8f), new Vector3(5.5f, 7f + 0.9f, 6.5f));
         Sacar(carpeta, "16_lab_redes", new Vector3(11.8f, 10.5f + 1.8f, 2.8f), new Vector3(17.5f, 10.5f + 0.9f, 6.5f));
+        Sacar(carpeta, "17_biblioteca", new Vector3(2f, 1.8f, 2.6f), new Vector3(9f, 0.8f, 6.5f));
+        Sacar(carpeta, "18_sala_reuniones", new Vector3(-14.6f, 7f + 1.8f, -2.6f), new Vector3(-17f, 7f + 0.6f, -6f));
+        Sacar(carpeta, "19_oficina_decano", new Vector3(-16.4f, 10.5f + 1.8f, 2.6f), new Vector3(-17.5f, 10.5f + 0.7f, 7.5f));
         Debug.Log("[Capturas] listas en " + carpeta);
     }
 

@@ -332,7 +332,7 @@ public static partial class ConstructorFICCT
     // Aula: pizarra blanca en la pared este, escritorio del docente y pupitres (mesa + silla) mirando a la pizarra.
     // Laboratorio: lo mismo pero con mesas largas y una computadora (monitor, teclado y CPU) por puesto.
     // Los muebles chocan con el jugador pero están en la capa Default: no cortan el NavMesh de las personas.
-    static void AmueblarAula(Transform t, Ambiente a, float y, bool lab, PaletaMateriales mat)
+    static void AmueblarAula(Transform t, Ambiente a, float y, bool lab, PaletaMateriales mat, bool soloMateriales = false)
     {
         if (matVidrio == null) PrepararMaterialesRealismo();
         if (matSilla == null)
@@ -342,6 +342,7 @@ public static partial class ConstructorFICCT
             matPizarra = GuardarMaterial("Mat_PizarraBlanca", lit, new Color(0.96f, 0.97f, 0.97f), 0.85f);
             matTeclado = GuardarMaterial("Mat_Teclado", lit, new Color(0.08f, 0.08f, 0.09f), 0.4f);
         }
+        if (soloMateriales) return;
         string id = $"{a.nombre}_{y:0}";
         float s = a.norte ? 1f : -1f;
         float zc = s * 5.6f;
@@ -403,5 +404,125 @@ public static partial class ConstructorFICCT
     static GameObject Mueble(Transform t, string nombre, Vector3 pos, Vector3 tam, Material m)
     {
         return CrearCaja(nombre, pos, tam, t, 0, m);   // capa Default: colisiona con el jugador, no afecta el NavMesh
+    }
+}
+
+public static partial class ConstructorFICCT
+{
+    // Oficinas, direcciones, decanatura, salas de reuniones/docentes y biblioteca.
+    static void AmueblarRecinto(Transform t, Ambiente a, float y, PaletaMateriales mat)
+    {
+        string n = a.nombre;
+        if (n.StartsWith("Aula") || n == "LAB REDES" || n == "Baño" || n == "Zona de descanso" || n == "CPD") return;
+        if (matSilla == null) AmueblarAula(null, a, y, false, mat, soloMateriales: true);
+
+        string id = $"{n}_{a.x0:0.0}_{y:0}";
+        float s = a.norte ? 1f : -1f;
+        float w = a.x1 - a.x0, cx = (a.x0 + a.x1) * 0.5f;
+
+        if (n == "Biblioteca")
+        {
+            // Estanterías contra el fondo y en dos filas, y mesas de lectura con 4 sillas cada una.
+            for (int i = 0; i < 3; i++)
+            {
+                float ex = a.x0 + 2.6f + i * 4.6f;
+                Mueble(t, $"Estante_{id}_{i}", new Vector3(ex, y + 1.0f, s * 8.55f), new Vector3(4f, 2.0f, 0.45f), mat.mueble);
+                Libros(t, $"Libros_{id}_{i}", new Vector3(ex, y, s * 8.3f), 4f, mat);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                float ex = a.x1 - 1.4f - i * 1.6f;
+                Mueble(t, $"EstanteFila_{id}_{i}", new Vector3(ex, y + 0.9f, s * 6.3f), new Vector3(0.45f, 1.8f, 3.2f), mat.mueble);
+            }
+            for (int i = 0; i < 4; i++)
+            {
+                float mx = a.x0 + 1.8f + i * 2.4f;
+                Mesa(t, $"MesaLectura_{id}_{i}", new Vector3(mx, y, s * 5.2f), new Vector3(1.6f, 0.76f, 0.9f), mat);
+                for (int k = 0; k < 2; k++)
+                {
+                    float sx = mx + (k == 0 ? -0.4f : 0.4f);
+                    SillaZ(t, $"SillaLect_{id}_{i}_{k}A", new Vector3(sx, y, s * 5.2f - 0.75f), -1f);
+                    SillaZ(t, $"SillaLect_{id}_{i}_{k}B", new Vector3(sx, y, s * 5.2f + 0.75f), 1f);
+                }
+            }
+            return;
+        }
+
+        if (n == "Sala de Reuniones" || n == "Sala de Docentes")
+        {
+            // Mesa larga con sillas a ambos lados.
+            float largo = Mathf.Min(w - 1.8f, 4.2f);
+            float tz = s * 5.8f;
+            Mesa(t, $"MesaReunion_{id}", new Vector3(cx, y, tz), new Vector3(largo, 0.76f, 1.1f), mat);
+            for (float sx = cx - largo * 0.5f + 0.4f; sx <= cx + largo * 0.5f - 0.35f; sx += 0.8f)
+            {
+                SillaZ(t, $"SillaReu_{id}_{sx:0.0}A", new Vector3(sx, y, tz - 0.85f), -1f);
+                SillaZ(t, $"SillaReu_{id}_{sx:0.0}B", new Vector3(sx, y, tz + 0.85f), 1f);
+            }
+            Mueble(t, $"Armario_{id}", new Vector3(a.x0 + 0.35f, y + 0.9f, s * 8.3f), new Vector3(0.5f, 1.8f, 1.0f), mat.mueble);
+            return;
+        }
+
+        // Oficina: escritorio con computadora al fondo, silla del funcionario, sillas de visita y archivador.
+        float anchoEsc = Mathf.Clamp(w - 0.6f, 0.9f, 1.5f);
+        float dz = s * 7.4f;
+        Mesa(t, $"Escritorio_{id}", new Vector3(cx, y, dz), new Vector3(anchoEsc, 0.75f, 0.7f), mat);
+        Mueble(t, $"MonitorOf_{id}", new Vector3(cx, y + 0.98f, dz + s * 0.15f), new Vector3(0.5f, 0.32f, 0.04f), mat.pcPantalla);
+        Mueble(t, $"TecladoOf_{id}", new Vector3(cx, y + 0.77f, dz - s * 0.12f), new Vector3(0.42f, 0.02f, 0.15f), matTeclado);
+        SillaZ(t, $"SillaFunc_{id}", new Vector3(cx, y, dz + s * 0.75f), s);
+        if (w > 2.4f)
+        {
+            SillaZ(t, $"SillaVisitaA_{id}", new Vector3(cx - 0.55f, y, dz - s * 0.95f), -s);
+            SillaZ(t, $"SillaVisitaB_{id}", new Vector3(cx + 0.55f, y, dz - s * 0.95f), -s);
+            Mueble(t, $"Archivador_{id}", new Vector3(a.x0 + 0.35f, y + 0.65f, s * 5.0f), new Vector3(0.5f, 1.3f, 0.9f), matMarco);
+        }
+        else
+        {
+            SillaZ(t, $"SillaVisita_{id}", new Vector3(cx, y, dz - s * 0.95f), -s);
+        }
+    }
+
+    // Mesa con tablero y cuatro patas.
+    static void Mesa(Transform t, string nombre, Vector3 p, Vector3 tam, PaletaMateriales mat)
+    {
+        Mueble(t, nombre + "_Tablero", p + new Vector3(0f, tam.y - 0.025f, 0f), new Vector3(tam.x, 0.05f, tam.z), mat.mueble);
+        float hx = tam.x * 0.5f - 0.06f, hz = tam.z * 0.5f - 0.06f;
+        for (int i = 0; i < 4; i++)
+        {
+            float px = (i % 2 == 0) ? -hx : hx, pz = (i < 2) ? -hz : hz;
+            GameObject pata = Mueble(t, $"{nombre}_Pata{i}", p + new Vector3(px, (tam.y - 0.05f) * 0.5f, pz), new Vector3(0.05f, tam.y - 0.05f, 0.05f), matMarco);
+            Object.DestroyImmediate(pata.GetComponent<Collider>());
+        }
+        // Un solo colisionador para toda la mesa.
+        GameObject col = new GameObject(nombre + "_Colision");
+        col.transform.SetParent(t, false);
+        col.transform.position = p + new Vector3(0f, tam.y * 0.5f, 0f);
+        col.AddComponent<BoxCollider>().size = tam;
+        col.isStatic = true;
+    }
+
+    // Silla orientada en Z: el respaldo queda del lado "ladoZ" (+1 norte, -1 sur).
+    static void SillaZ(Transform t, string nombre, Vector3 p, float ladoZ)
+    {
+        Mueble(t, nombre + "_Asiento", p + new Vector3(0f, 0.45f, 0f), new Vector3(0.42f, 0.05f, 0.42f), matSilla);
+        Mueble(t, nombre + "_Respaldo", p + new Vector3(0f, 0.75f, ladoZ * 0.2f), new Vector3(0.42f, 0.5f, 0.04f), matSilla);
+        GameObject pata = Mueble(t, nombre + "_Pata", p + new Vector3(0f, 0.22f, 0f), new Vector3(0.06f, 0.44f, 0.06f), matMarco);
+        Object.DestroyImmediate(pata.GetComponent<Collider>());
+    }
+
+    // Lomos de libros de colores en 4 estantes.
+    static void Libros(Transform t, string nombre, Vector3 p, float largo, PaletaMateriales mat)
+    {
+        Material[] colores = { matSilla, mat.puerta, mat.puntoEncuentro, mat.mueble, matTeclado };
+        for (int fila = 0; fila < 4; fila++)
+        {
+            float y = 0.25f + fila * 0.45f;
+            int i = 0;
+            for (float x = -largo * 0.5f + 0.15f; x < largo * 0.5f - 0.15f; x += 0.32f, i++)
+            {
+                GameObject l = Mueble(t, $"{nombre}_{fila}_{i}", p + new Vector3(x, y + 0.14f, 0f), new Vector3(0.28f, 0.28f, 0.2f), colores[(i + fila * 3) % colores.Length]);
+                Object.DestroyImmediate(l.GetComponent<Collider>());
+            }
+        }
     }
 }
