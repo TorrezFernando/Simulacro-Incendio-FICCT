@@ -1002,8 +1002,8 @@ public static partial class ConstructorFICCT
         Object.DestroyImmediate(cara.GetComponent<Collider>());
         cara.transform.SetParent(cabeza.parent, false);
         float aspecto = foto.height > 0 ? (float)foto.width / foto.height : 0.8f;
-        float alto = 0.27f;
-        cara.transform.localPosition = cabeza.localPosition + new Vector3(0f, 0.005f, cabeza.localScale.z * 0.5f + 0.004f);
+        float alto = 0.31f;
+        cara.transform.localPosition = cabeza.localPosition + new Vector3(0f, 0.005f, cabeza.localScale.z * 0.5f + 0.03f);
         cara.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
         cara.transform.localScale = new Vector3(alto * aspecto, alto, 1f);
         cara.GetComponent<Renderer>().sharedMaterial = matCara;
