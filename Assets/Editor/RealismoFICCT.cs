@@ -324,3 +324,84 @@ public static partial class ConstructorFICCT
         }
     }
 }
+
+public static partial class ConstructorFICCT
+{
+    static Material matSilla, matPizarra, matTeclado;
+
+    // Aula: pizarra blanca en la pared este, escritorio del docente y pupitres (mesa + silla) mirando a la pizarra.
+    // Laboratorio: lo mismo pero con mesas largas y una computadora (monitor, teclado y CPU) por puesto.
+    // Los muebles chocan con el jugador pero están en la capa Default: no cortan el NavMesh de las personas.
+    static void AmueblarAula(Transform t, Ambiente a, float y, bool lab, PaletaMateriales mat)
+    {
+        if (matVidrio == null) PrepararMaterialesRealismo();
+        if (matSilla == null)
+        {
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            matSilla = GuardarMaterial("Mat_SillaPlastico", lit, new Color(0.13f, 0.22f, 0.42f), 0.35f);
+            matPizarra = GuardarMaterial("Mat_PizarraBlanca", lit, new Color(0.96f, 0.97f, 0.97f), 0.85f);
+            matTeclado = GuardarMaterial("Mat_Teclado", lit, new Color(0.08f, 0.08f, 0.09f), 0.4f);
+        }
+        string id = $"{a.nombre}_{y:0}";
+        float s = a.norte ? 1f : -1f;
+        float zc = s * 5.6f;
+        float zIni = s * 3.5f, zFin = s * 8.4f;      // se deja libre la franja junto a la puerta
+        float zMin = Mathf.Min(zIni, zFin), zMax = Mathf.Max(zIni, zFin);
+
+        // Pizarra con marco y bandeja.
+        float xp = a.x1 - 0.12f;
+        float anchoPiz = Mathf.Min(3.2f, zMax - zMin);
+        Mueble(t, $"Pizarra_{id}", new Vector3(xp, y + 1.5f, zc), new Vector3(0.03f, 1.2f, anchoPiz), matPizarra);
+        Mueble(t, $"PizarraMarco_{id}", new Vector3(xp + 0.02f, y + 1.5f, zc), new Vector3(0.03f, 1.28f, anchoPiz + 0.08f), matMarco);
+        Mueble(t, $"PizarraBandeja_{id}", new Vector3(xp - 0.05f, y + 0.88f, zc), new Vector3(0.1f, 0.03f, anchoPiz * 0.8f), matMarco);
+        Rotulo(t, lab ? "LABORATORIO DE REDES" : "SIMULACRO DE EVACUACION\nFICCT 2026", new Vector3(xp - 0.03f, y + 1.75f, zc), Quaternion.Euler(0f, 90f, 0f), 0.022f);
+
+        // Escritorio del docente.
+        Mueble(t, $"EscritorioDocente_{id}", new Vector3(a.x1 - 1.3f, y + 0.38f, zc), new Vector3(0.7f, 0.76f, 1.4f), mat.mueble);
+        Silla(t, $"SillaDocente_{id}", new Vector3(a.x1 - 0.75f, y, zc), 1f);
+
+        // Puestos de estudiantes.
+        float xIni = a.x0 + 0.9f, xFin = a.x1 - 2.4f;
+        float pasoX = lab ? 1.5f : 1.2f;
+        float pasoZ = lab ? 1.1f : 1.0f;
+        int fila = 0;
+        for (float x = xIni; x <= xFin + 0.01f; x += pasoX, fila++)
+        {
+            if (lab)
+            {
+                Mueble(t, $"MesaLab_{id}_{fila}", new Vector3(x + 0.25f, y + 0.74f, zc), new Vector3(0.75f, 0.04f, zMax - zMin), mat.mueble);
+                Mueble(t, $"MesaLabPanel_{id}_{fila}", new Vector3(x + 0.6f, y + 0.37f, zc), new Vector3(0.04f, 0.72f, zMax - zMin - 0.1f), mat.mueble);
+            }
+            for (float z = zMin + 0.45f; z <= zMax - 0.4f; z += pasoZ)
+            {
+                Vector3 p = new Vector3(x, y, z);
+                if (lab)
+                {
+                    Mueble(t, $"Monitor_{id}_{fila}_{z:0.0}", p + new Vector3(0.48f, 0.98f, 0f), new Vector3(0.04f, 0.34f, 0.52f), mat.pcPantalla);
+                    Mueble(t, $"MonitorBase_{id}_{fila}_{z:0.0}", p + new Vector3(0.5f, 0.8f, 0f), new Vector3(0.12f, 0.08f, 0.14f), matTeclado);
+                    Mueble(t, $"Teclado_{id}_{fila}_{z:0.0}", p + new Vector3(0.15f, 0.77f, 0f), new Vector3(0.16f, 0.02f, 0.44f), matTeclado);
+                    Mueble(t, $"CPU_{id}_{fila}_{z:0.0}", p + new Vector3(0.42f, 0.22f, 0.32f), new Vector3(0.4f, 0.42f, 0.18f), matTeclado);
+                }
+                else
+                {
+                    Mueble(t, $"Pupitre_{id}_{fila}_{z:0.0}", p + new Vector3(0.2f, 0.72f, 0f), new Vector3(0.5f, 0.04f, 0.7f), mat.mueble);
+                    Mueble(t, $"PupitrePanel_{id}_{fila}_{z:0.0}", p + new Vector3(0.43f, 0.36f, 0f), new Vector3(0.04f, 0.7f, 0.62f), matMarco);
+                }
+                Silla(t, $"Silla_{id}_{fila}_{z:0.0}", p + new Vector3(-0.25f, 0f, 0f), -1f);
+            }
+        }
+    }
+
+    // Silla de plástico: asiento, respaldo (del lado "lado") y pata central.
+    static void Silla(Transform t, string nombre, Vector3 p, float lado)
+    {
+        Mueble(t, nombre + "_Asiento", p + new Vector3(0f, 0.45f, 0f), new Vector3(0.42f, 0.05f, 0.42f), matSilla);
+        Mueble(t, nombre + "_Respaldo", p + new Vector3(lado * 0.2f, 0.75f, 0f), new Vector3(0.04f, 0.5f, 0.42f), matSilla);
+        Mueble(t, nombre + "_Pata", p + new Vector3(0f, 0.22f, 0f), new Vector3(0.06f, 0.44f, 0.06f), matMarco);
+    }
+
+    static GameObject Mueble(Transform t, string nombre, Vector3 pos, Vector3 tam, Material m)
+    {
+        return CrearCaja(nombre, pos, tam, t, 0, m);   // capa Default: colisiona con el jugador, no afecta el NavMesh
+    }
+}

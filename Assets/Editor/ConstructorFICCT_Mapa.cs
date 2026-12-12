@@ -237,7 +237,6 @@ public static partial class ConstructorFICCT
         }
 
         // --- Mobiliario.
-        if (k == 3) CrearMesasLaboratorio(t, new Vector3(15.15f, y, 6.3f), capa, mat);
         if (k == 1)
         {
             for (int i = 0; i < 3; i++)
@@ -249,10 +248,8 @@ public static partial class ConstructorFICCT
         }
         foreach (Ambiente a in lista)
         {
-            if (!a.nombre.StartsWith("Aula")) continue;
-            float cx = (a.x0 + a.x1) * 0.5f;
-            float zM = a.norte ? 7.6f : -7.6f;
-            CrearCaja($"Mesas_{a.nombre}", new Vector3(cx, y + 0.4f, zM), new Vector3((a.x1 - a.x0) - 1.6f, 0.8f, 0.9f), t, capa, mat.mueble);
+            if (a.nombre.StartsWith("Aula")) AmueblarAula(t, a, y, false, mat);
+            else if (a.nombre == "LAB REDES") AmueblarAula(t, a, y, true, mat);
         }
     }
 
