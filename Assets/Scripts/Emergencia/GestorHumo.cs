@@ -165,7 +165,7 @@ public class GestorHumo : MonoBehaviour
             return 0f;
         }
 
-        int piso = Mathf.Clamp(Mathf.FloorToInt(Mathf.Max(0f, posicion.y + 0.3f) / Mathf.Max(0.5f, alturaPiso)), 0, 3);
+        int piso = Mathf.Clamp(Mathf.FloorToInt(Mathf.Max(0f, posicion.y + 0.3f) / Mathf.Max(0.5f, alturaPiso)), 0, 4);
         return ObtenerIntensidadPiso(piso);
     }
 

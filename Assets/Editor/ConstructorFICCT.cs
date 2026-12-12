@@ -15,7 +15,7 @@ using UnityEngine.UI;
 // con edificio de 4 pisos, 2 escaleras tipo rampa, patio, NavMesh, 24 personas,
 // fuegos, propagación, extintores, pulsadores, puertas cortafuego, ruta bloqueada,
 // señales con Shader Graph, luces de emergencia, jugador, HUD y pantalla de resultados.
-public static class ConstructorFICCT
+public static partial class ConstructorFICCT
 {
     const string RutaEscena = "Assets/Scenes/FICCT.unity";
     const string RutaNavMesh = "Assets/Scenes/FICCT_NavMesh.asset";
@@ -92,41 +92,41 @@ public static class ConstructorFICCT
         GameObject raizSistemas = new GameObject("SistemasEmergencia");
 
         // 1. Geometría del edificio FICCT (4 pisos, aulas, laboratorios, 2 escaleras, 2 salidas, patio).
-        ConstruirEdificio(raizEdificio.transform, capaEscenario, mat);
+        ConstruirEdificioReal(raizEdificio.transform, capaEscenario, mat);
 
         // 2. Hornear NavMesh sobre la estructura estática del edificio y patio.
         HornearNavMesh(capaEscenario);
 
         // 3. Punto de encuentro y ZonaSegura en el patio.
-        Transform puntoEncuentro = CrearZonaSeguraYPatio(raizEdificio.transform, raizInteractuables.transform, capaInteractuable, mat);
+        Transform puntoEncuentro = CrearZonaSeguraReal(raizEdificio.transform, raizInteractuables.transform, capaInteractuable, mat);
 
         // 4. Luces normales y de emergencia.
         List<Light> lucesNormales = new List<Light>();
         List<Renderer> lamparasNormales = new List<Renderer>();
         List<Light> lucesEmergencia = new List<Light>();
-        ConstruirIluminacion(raizLuces.transform, mat, lucesNormales, lamparasNormales, lucesEmergencia);
+        ConstruirIluminacionReal(raizLuces.transform, mat, lucesNormales, lamparasNormales, lucesEmergencia);
 
         // 5. Señales de salida con material Shader Graph.
         List<SenalSalida> senalesSalidaPrincipal = new List<SenalSalida>();
-        ConstruirSenales(raizSenales.transform, mat, senalesSalidaPrincipal);
+        ConstruirSenalesReal(raizSenales.transform, mat, senalesSalidaPrincipal);
 
         // 6. Pulsadores de alarma, puertas cortafuego, puertas de aulas y extintores.
-        ConstruirPulsadores(raizInteractuables.transform, capaInteractuable, mat);
-        ConstruirPuertasCortafuego(raizInteractuables.transform, capaInteractuable, mat);
-        ConstruirPuertasAulas(raizPuertasAulas.transform, mat);
-        ConstruirPerimetroSeguro();
-        ConstruirExtintores(raizInteractuables.transform, capaInteractuable, mat);
+        ConstruirPulsadoresReal(raizInteractuables.transform, capaInteractuable, mat);
+        ConstruirPuertasCortafuegoReal(raizInteractuables.transform, capaInteractuable, mat);
+        ConstruirPuertasAulasReal(raizPuertasAulas.transform, mat);
+        ConstruirPerimetroReal();
+        ConstruirExtintoresReal(raizInteractuables.transform, capaInteractuable, mat);
 
         // 7. Fuegos iniciales, propagación, humo en pasillos/escaleras y ruta bloqueada (Salida Principal).
         List<Fuego> focosPropagacion = new List<Fuego>();
-        ConstruirFuegos(raizFuegos.transform, focosPropagacion);
+        ConstruirFuegosReal(raizFuegos.transform, focosPropagacion);
         List<ParticleSystem> emisoresHumo = new List<ParticleSystem>();
         List<int> pisosEmisoresHumo = new List<int>();
-        ConstruirHumoEdificio(raizHumo.transform, mat.particulaHumo, emisoresHumo, pisosEmisoresHumo);
-        ConstruirRutaBloqueada(raizInteractuables.transform, raizFuegos.transform, mat, senalesSalidaPrincipal);
+        ConstruirHumoEdificioReal(raizHumo.transform, mat.particulaHumo, emisoresHumo, pisosEmisoresHumo);
+        ConstruirRutaBloqueadaReal(raizInteractuables.transform, raizFuegos.transform, mat, senalesSalidaPrincipal);
 
         // 8. Personas (24 en total: 20 con actividad normal + evacuación variada, 1 desorientada, 3 atrapadas/heridas).
-        ConstruirPersonas(raizPersonas.transform, raizPuntos.transform, puntoEncuentro, mat);
+        ConstruirPersonasReal(raizPersonas.transform, raizPuntos.transform, puntoEncuentro, mat);
 
         // 9. Jugador + HUD + Pantalla de resultados + EventSystem.
         GameObject jugador = CrearJugador(capaJugador, mat, out ControladorPrimeraPersona controlador,
@@ -1040,6 +1040,10 @@ public static class ConstructorFICCT
         AsignarFloat(fuego, "segundosParaApagar", 2.6f);
         AsignarFloat(fuego, "escalaApagado", 0.3f);
 
+        // El obstáculo del fuego se enciende solo cuando arde (Fuego.cs); apagado en la escena para no tallar el NavMesh antes de tiempo.
+        NavMeshObstacle obstaculoFuego = obj.GetComponent<NavMeshObstacle>();
+        if (obstaculoFuego != null) obstaculoFuego.enabled = false;
+
         return fuego;
     }
 
@@ -1357,7 +1361,7 @@ public static class ConstructorFICCT
         jugador.tag = "Player";
         jugador.layer = capaJugador;
         // Inicia en Piso 2 mirando hacia el pulsador de alarma, extintor y Laboratorio de Redes.
-        jugador.transform.position = new Vector3(-2.5f, AlturaPiso + 0.05f, 0f);
+        jugador.transform.position = new Vector3(-1.5f, AlturaPiso * 2f + 0.05f, 0f);
         jugador.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
 
         CharacterController cc = jugador.AddComponent<CharacterController>();
@@ -1413,7 +1417,7 @@ public static class ConstructorFICCT
 
         LimiteEscenario limite = jugador.AddComponent<LimiteEscenario>();
         AsignarObjeto(limite, "controlador", controlador);
-        AsignarBounds(limite, "limites", new Bounds(new Vector3(0f, 7f, -11f), new Vector3(54f, 22f, 48f)));
+        AsignarBounds(limite, "limites", new Bounds(new Vector3(0f, 8f, -10f), new Vector3(82f, 36f, 62f)));
 
         // Balance final FICCT: vida 100, fuego directo 12 HP/s durante 1.5 s al salir (~18 HP por roce).
         salud = jugador.AddComponent<SaludJugador>();
@@ -1436,7 +1440,7 @@ public static class ConstructorFICCT
         danoHumo = jugador.AddComponent<DanoHumo>();
         AsignarObjeto(danoHumo, "salud", salud);
         AsignarObjeto(danoHumo, "controlador", controlador);
-        AsignarBounds(danoHumo, "zonaInterior", new Bounds(new Vector3(0f, 7f, 0f), new Vector3(38f, 16f, 20.5f)));
+        AsignarBounds(danoHumo, "zonaInterior", new Bounds(new Vector3(0f, 8.75f, 0f), new Vector3(48f, 17.5f, 18f)));
         AsignarFloat(danoHumo, "segundosHastaHumoDenso", 60f);
         AsignarFloat(danoHumo, "segundosRampaHumo", 45f);
         AsignarFloat(danoHumo, "danoDePiePorSegundo", 1.15f);
@@ -1946,7 +1950,7 @@ public static class ConstructorFICCT
         AsignarFloat(gestorHumo, "retrasoPiso3", 10f);
         AsignarFloat(gestorHumo, "retrasoPiso4", 20f);
         AsignarFloat(gestorHumo, "alturaPiso", AlturaPiso);
-        AsignarBounds(gestorHumo, "zonaInterior", new Bounds(new Vector3(0f, 7f, 0f), new Vector3(38f, 16f, 20.5f)));
+        AsignarBounds(gestorHumo, "zonaInterior", new Bounds(new Vector3(0f, 8.75f, 0f), new Vector3(48f, 17.5f, 18f)));
 
         LucesAlarma lucesAlarma = raiz.AddComponent<LucesAlarma>();
         AsignarArrayObjetos(lucesAlarma, "luces", lucesEmergencia);

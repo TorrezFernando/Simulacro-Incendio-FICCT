@@ -7,13 +7,13 @@ public class CapaHumo : MonoBehaviour
 {
     public static CapaHumo Instancia { get; private set; }
 
-    [SerializeField] int pisos = 4;
+    [SerializeField] int pisos = 5;
     [SerializeField] float alturaPiso = 3.5f;
     [SerializeField] float alturaTecho = 3.3f;
     [SerializeField] float segundosHastaCapaPiso2 = 40f;   // no cubre el inicio del jugador en el primer minuto
     [SerializeField] float adelantoPorPiso = 8f;          // cada piso más arriba empieza 10 s antes
     [SerializeField] float segundosDescenso = 120f;        // tiempo que tarda la base en bajar del techo al piso
-    [SerializeField] Bounds zonaInterior = new Bounds(new Vector3(0f, 7f, 0f), new Vector3(38f, 16f, 20.5f));
+    [SerializeField] Bounds zonaInterior = new Bounds(new Vector3(0f, 8.75f, 0f), new Vector3(48f, 17.5f, 18f));
 
     float inicioIncendio = -1f;
     Transform[] losas;
@@ -78,7 +78,12 @@ public class CapaHumo : MonoBehaviour
         {
             return false;
         }
-        profundidad = yCabeza - BaseMundo(PisoDeAltura(pies.y));
+        int piso = PisoDeAltura(pies.y);
+        if (piso == 0)
+        {
+            return false;   // la planta baja es galería abierta: el humo se va
+        }
+        profundidad = yCabeza - BaseMundo(piso);
         return profundidad > 0f;
     }
 
@@ -126,7 +131,7 @@ public class CapaHumo : MonoBehaviour
             float baseMundo = BaseMundo(i);
             float tope = i * alturaPiso + alturaTecho;
             float alto = tope - baseMundo;
-            bool visible = inicioIncendio >= 0f && alto > 0.05f;
+            bool visible = i > 0 && inicioIncendio >= 0f && alto > 0.05f;
             if (losas[i].gameObject.activeSelf != visible)
             {
                 losas[i].gameObject.SetActive(visible);

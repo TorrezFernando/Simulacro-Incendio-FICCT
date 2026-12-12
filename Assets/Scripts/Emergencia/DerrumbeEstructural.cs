@@ -105,7 +105,7 @@ public class DerrumbeEstructural : MonoBehaviour
 
     int PisoDe(float y)
     {
-        return Mathf.Clamp(Mathf.FloorToInt((y + 0.5f) / alturaPiso), 0, 3);
+        return Mathf.Clamp(Mathf.FloorToInt((y + 0.5f) / alturaPiso), 0, 4);
     }
 
     bool CercaDeProtegido(Vector3 pos, float radio)
@@ -126,7 +126,7 @@ public class DerrumbeEstructural : MonoBehaviour
     IEnumerator CaerTecho()
     {
         techosCaidos++;
-        int piso = (jugador != null && azar.NextDouble() < 0.45) ? PisoDe(jugador.transform.position.y) : azar.Next(0, 4);
+        int piso = (jugador != null && azar.NextDouble() < 0.45) ? PisoDe(jugador.transform.position.y) : azar.Next(0, 5);
         float suelo = piso * alturaPiso;
 
         Vector3 punto = Vector3.zero;
@@ -143,13 +143,15 @@ public class DerrumbeEstructural : MonoBehaviour
             }
             else
             {
-                x = Aleatorio(-11f, 11f);
-                z = Aleatorio(-9f, 9f);
+                x = Aleatorio(-22f, 22f);
+                z = Aleatorio(-8.5f, 8.5f);
             }
-            x = Mathf.Clamp(x, -11f, 11f);
-            z = Mathf.Clamp(z, -9f, 9f);
+            x = Mathf.Clamp(x, -22f, 22f);
+            z = Mathf.Clamp(z, -8.5f, 8.5f);
             punto = new Vector3(x, suelo, z);
-            encontrado = !CercaDeProtegido(punto, 2.5f);
+            bool enEscalera = x > -15.5f && x < -5.5f && z > 1.5f;
+            bool enAscensor = x > -10.5f && x < -6.5f && z > -6f && z < -1.5f;
+            encontrado = !enEscalera && !enAscensor && !CercaDeProtegido(punto, 2.5f);
         }
         if (!encontrado)
         {
@@ -261,8 +263,8 @@ public class DerrumbeEstructural : MonoBehaviour
         {
             if (l == null) continue;
             Vector3 p = l.position;
-            bool zonaSegura = Mathf.Abs(p.x) > 5f || Mathf.Abs(p.z) >= 7.5f;   // deja libre el centro del pasillo
-            if (!zonaSegura || CercaDeProtegido(p, 3.6f))
+            // Las LosaFragil_* están solo al fondo de los ambientes (nunca pasillo, escaleras ni accesos).
+            if (CercaDeProtegido(p, 3.6f))
             {
                 continue;
             }

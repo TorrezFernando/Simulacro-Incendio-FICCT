@@ -88,7 +88,7 @@ public class HudSimulacro : MonoBehaviour
         {
             if (!simulacro.MisionPuertaCumplida)
             {
-                return "OBJETIVO: Cerrá una puerta cortafuego [E] (cartel amarillo y luz roja, en los laboratorios de piso 1 y 2)";
+                return "OBJETIVO: Cerrá una puerta cortafuego [E] (cartel amarillo y luz roja: CPD en piso 1 y LAB REDES en piso 3)";
             }
             if (!simulacro.MisionRescatesCumplida)
             {
