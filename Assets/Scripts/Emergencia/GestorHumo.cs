@@ -160,7 +160,7 @@ public class GestorHumo : MonoBehaviour
     // Devuelve la intensidad (0..1) del humo en una posición del mundo.
     public float ObtenerIntensidadEnPosicion(Vector3 posicion)
     {
-        if (!iniciado || ZonaSegura.Contiene(posicion) || !zonaInterior.Contains(posicion))
+        if (!iniciado || ZonaSegura.Contiene(posicion) || !zonaInterior.Contains(posicion) || ZonaAireLibre.Contiene(posicion))
         {
             return 0f;
         }
@@ -250,7 +250,7 @@ public class GestorHumo : MonoBehaviour
         if (controladorJugador != null)
         {
             Vector3 pos = controladorJugador.transform.position;
-            bool dentroEdificio = zonaInterior.Contains(pos) && !ZonaSegura.Contiene(pos);
+            bool dentroEdificio = zonaInterior.Contains(pos) && !ZonaSegura.Contiene(pos) && !ZonaAireLibre.Contiene(pos);
             float intenLocal = dentroEdificio ? ObtenerIntensidadEnPosicion(pos) : 0f;
 
             // Dentro del edificio niebla y viñeta suben parejo; en el patio abierto la niebla se atenúa.

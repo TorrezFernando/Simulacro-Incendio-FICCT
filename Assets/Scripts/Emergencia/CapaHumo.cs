@@ -74,7 +74,7 @@ public class CapaHumo : MonoBehaviour
     public bool CabezaEnHumo(Vector3 pies, float yCabeza, out float profundidad)
     {
         profundidad = 0f;
-        if (inicioIncendio < 0f || !zonaInterior.Contains(pies) || ZonaSegura.Contiene(pies))
+        if (inicioIncendio < 0f || !zonaInterior.Contains(pies) || ZonaSegura.Contiene(pies) || ZonaAireLibre.Contiene(pies))
         {
             return false;
         }
@@ -140,8 +140,10 @@ public class CapaHumo : MonoBehaviour
             {
                 continue;
             }
-            losas[i].position = new Vector3(0f, baseMundo + alto * 0.5f, 0f);
-            losas[i].localScale = new Vector3(zonaInterior.size.x - 2f, alto, zonaInterior.size.z - 1f);
+            // En el piso 1 la capa no cubre el balcón (al aire libre, X < -19.3).
+            float recorte = i == 1 ? 4.8f : 0f;
+            losas[i].position = new Vector3(recorte * 0.5f, baseMundo + alto * 0.5f, 0f);
+            losas[i].localScale = new Vector3(zonaInterior.size.x - 2f - recorte, alto, zonaInterior.size.z - 1f);
 
             float alfa = 0.16f + 0.30f * Mathf.Clamp01(alto / 2.2f);
             Color color = new Color(0.17f, 0.17f, 0.19f, alfa);

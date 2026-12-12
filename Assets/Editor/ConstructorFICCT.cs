@@ -1320,7 +1320,7 @@ public static partial class ConstructorFICCT
 
     static void CrearPersonaNecesitada(GameObject prefab, Transform padre, Transform puntoEncuentro,
         string nombre, Vector3 pos, string descripcion, PaletaMateriales mat,
-        System.Random rngSkins, GeneradorPersonasFICCT.PaletaPersonas paletaPersonas)
+        System.Random rngSkins, GeneradorPersonasFICCT.PaletaPersonas paletaPersonas, int puntos = 5)
     {
         GameObject obj = InstanciarPersona(prefab, padre, nombre, pos);
         GeneradorPersonasFICCT.AplicarVariacion(obj, rngSkins, paletaPersonas);
@@ -1347,6 +1347,7 @@ public static partial class ConstructorFICCT
         PersonaRescatable resc = obj.AddComponent<PersonaRescatable>();
         AsignarString(resc, "rolDescripcion", descripcion);
         AsignarObjeto(resc, "indicadorVisual", rInd);
+        AsignarInt(resc, "puntos", puntos);
     }
 
     // -------------------------------------------------------------------------

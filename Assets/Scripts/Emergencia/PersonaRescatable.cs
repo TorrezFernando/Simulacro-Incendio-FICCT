@@ -6,6 +6,10 @@ public class PersonaRescatable : MonoBehaviour, IInteractuable
 {
     [SerializeField] string rolDescripcion = "persona atrapada";
     [SerializeField] Renderer indicadorVisual;
+    [SerializeField] int puntos = 5;   // estudiante 5, docente 10, decano 30
+
+    public int Puntos => puntos;
+    public string Rol => rolDescripcion;
     [SerializeField] Color colorEsperando = new Color(1f, 0.65f, 0.05f, 1f);
     [SerializeField] Color colorSiguiendo = new Color(0.15f, 0.85f, 1f, 1f);
     [SerializeField] Color colorASalvo = new Color(0.15f, 0.9f, 0.3f, 1f);
@@ -18,7 +22,7 @@ public class PersonaRescatable : MonoBehaviour, IInteractuable
     static readonly int IdBaseColor = Shader.PropertyToID("_BaseColor");
     static readonly int IdColor = Shader.PropertyToID("_Color");
 
-    public string TextoAccion => $"[E] Guiar a {rolDescripcion} hacia la salida";
+    public string TextoAccion => $"[E] Guiar a {rolDescripcion} hacia la salida (+{puntos} pts)";
 
     public bool PuedeInteractuar
     {

@@ -25,6 +25,8 @@ public class GestorSimulacro : MonoBehaviour
     public int PersonasSalvadas { get; private set; }
     public int PersonasNecesitadasTotal { get; private set; }
     public int PersonasRescatadas { get; private set; }
+    public int Puntaje { get; private set; }
+    public int PuntajeMaximo { get; private set; }
     public int PersonasSiguiendo { get; private set; }
     public int RescatesRequeridos => rescatesRequeridos;
 
@@ -166,7 +168,7 @@ public class GestorSimulacro : MonoBehaviour
         if (PersonasRescatadas > rescatesNotificados)
         {
             rescatesNotificados = PersonasRescatadas;
-            MostrarAviso($"Persona guiada a salvo en el patio ({PersonasRescatadas}/{rescatesRequeridos}).", 4f);
+            MostrarAviso($"Persona guiada a salvo ({PersonasRescatadas}/{rescatesRequeridos}). Puntaje: {Puntaje} pts", 4f);
         }
 
         // Si el jugador espera en el patio mientras los guiados entran, gana al completarse el requisito.
@@ -192,6 +194,8 @@ public class GestorSimulacro : MonoBehaviour
         int necesitadas = 0;
         int rescatadas = 0;
         int siguiendo = 0;
+        int puntaje = 0;
+        int puntajeMax = 0;
 
         for (int i = 0; i < PersonaEvacuando.Todas.Count; i++)
         {
@@ -208,9 +212,13 @@ public class GestorSimulacro : MonoBehaviour
             if (p.NecesitaAyuda)
             {
                 necesitadas++;
+                PersonaRescatable resc = p.GetComponent<PersonaRescatable>();
+                int pts = resc != null ? resc.Puntos : 5;
+                puntajeMax += pts;
                 if (p.ASalvo)
                 {
                     rescatadas++;
+                    puntaje += pts;
                 }
                 else if (p.EstadoActual == PersonaEvacuando.Estado.Siguiendo)
                 {
@@ -224,6 +232,8 @@ public class GestorSimulacro : MonoBehaviour
         PersonasNecesitadasTotal = necesitadas;
         PersonasRescatadas = rescatadas;
         PersonasSiguiendo = siguiendo;
+        Puntaje = puntaje;
+        PuntajeMaximo = puntajeMax;
     }
 
     void AlMorirJugador()
@@ -267,7 +277,9 @@ public class GestorSimulacro : MonoBehaviour
                 MisionAlarmaCumplida,
                 MisionPuertaCumplida,
                 MisionRescatesCumplida,
-                JugadorEnPatio && (saludJugador == null || !saludJugador.Derrotado)
+                JugadorEnPatio && (saludJugador == null || !saludJugador.Derrotado),
+                Puntaje,
+                PuntajeMaximo
             );
         }
     }

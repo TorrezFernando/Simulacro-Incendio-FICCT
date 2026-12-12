@@ -112,7 +112,8 @@ public class HudSimulacro : MonoBehaviour
              + $"{alarma} Activar pulsador de alarma\n"
              + $"{puerta} Cerrar puerta cortafuego\n"
              + $"{rescates} Salvar atrapados/heridos: {s.PersonasRescatadas}/{s.RescatesRequeridos} (guiando: {s.PersonasSiguiendo})\n"
-             + $"{patio} Evacuar al patio (A salvo: {s.PersonasSalvadas}/{s.PersonasTotal})";
+             + $"{patio} Evacuar al patio (A salvo: {s.PersonasSalvadas}/{s.PersonasTotal})\n"
+             + $"PUNTAJE: {s.Puntaje} pts";
     }
 
     string ConstruirEstado()

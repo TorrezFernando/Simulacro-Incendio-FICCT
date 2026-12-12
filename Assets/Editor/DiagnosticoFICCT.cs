@@ -81,6 +81,18 @@ public static class DiagnosticoFICCT
         foreach (Collider c in Physics.OverlapBox(new Vector3(-14.2f, 1.6f, 5.3f), new Vector3(0.6f, 1.5f, 0.5f), Quaternion.identity, 1 << 6, QueryTriggerInteraction.Collide))
             Debug.Log($"[Diagnostico] En el descanso PB: {c.name} (capa {LayerMask.LayerToName(c.gameObject.layer)}) padre {c.transform.parent?.name}");
         Debug.Log($"[Diagnostico] Capa Escenario = {LayerMask.NameToLayer("Escenario")}");
+        bool enRampa = NavMesh.SamplePosition(new Vector3(-19.4f, 8.75f, -1.1f), out NavMeshHit hr, 0.5f, NavMesh.AllAreas);
+        NavMeshPath cp = new NavMeshPath();
+        NavMesh.CalculatePath(new Vector3(-23f, 7f, -1f), new Vector3(-15f, 10.5f, -1f), NavMesh.AllAreas, cp);
+        float lp = 0f; for (int i = 1; i < cp.corners.Length; i++) lp += Vector3.Distance(cp.corners[i - 1], cp.corners[i]);
+        Debug.Log($"[Diagnostico] EscaleraPasillo: rampa con NavMesh={enRampa}, camino P2->P3 {cp.status} largo {lp:0.0} m");
+        for (int k = 0; k < 4; k++)
+        {
+            NavMeshPath cu = new NavMeshPath();
+            NavMesh.CalculatePath(new Vector3(-14.25f, k * 3.5f, 2.6f), new Vector3(-14.25f, (k + 1) * 3.5f, 2.6f), NavMesh.AllAreas, cu);
+            float lu = 0f; for (int i = 1; i < cu.corners.Length; i++) lu += Vector3.Distance(cu.corners[i - 1], cu.corners[i]);
+            Debug.Log($"[Diagnostico] EscaleraU N{k}->N{k + 1}: {cu.status} largo {lu:0.0} m");
+        }
         NavMeshBuildSettings cfg = NavMesh.GetSettingsByIndex(0);
         Debug.Log($"[Diagnostico] Agente: pendiente {cfg.agentSlope}, escalon {cfg.agentClimb}, alto {cfg.agentHeight}, radio {cfg.agentRadius}");
         Debug.Log($"[Diagnostico] Caminos completos: {ok}, incompletos: {mal}");

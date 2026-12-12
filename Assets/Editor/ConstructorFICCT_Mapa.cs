@@ -24,10 +24,11 @@ public static partial class ConstructorFICCT
         public bool abierto;      // sin pared hacia el pasillo (zona de descanso)
         public bool cortafuego;   // su puerta es una PuertaCortafuego (misión)
         public float anchoPuerta;
-        public Ambiente(string nombre, float x0, float x1, bool norte, bool abierto = false, bool cortafuego = false, float anchoPuerta = AnchoPuerta)
+        public float puertaX;     // centro de la puerta (NaN = centro del ambiente)
+        public Ambiente(string nombre, float x0, float x1, bool norte, bool abierto = false, bool cortafuego = false, float anchoPuerta = AnchoPuerta, float puertaX = float.NaN)
         {
             this.nombre = nombre; this.x0 = x0; this.x1 = x1; this.norte = norte;
-            this.abierto = abierto; this.cortafuego = cortafuego; this.anchoPuerta = anchoPuerta;
+            this.abierto = abierto; this.cortafuego = cortafuego; this.anchoPuerta = anchoPuerta; this.puertaX = puertaX;
         }
     }
 
@@ -68,7 +69,7 @@ public static partial class ConstructorFICCT
         GameObject escInt = new GameObject("EscaleraInterior");
         escInt.transform.SetParent(padre, false);
         escInt.transform.position = new Vector3(-15f, 0f, 2f);
-        ConstruirModuloEscalera(escInt.transform, "EscInt", false, capa, mat);
+        ConstruirEscaleraU(escInt.transform, capa, mat);
 
         GameObject escExt = new GameObject("EscaleraEmergenciaExterior");
         escExt.transform.SetParent(padre, false);
@@ -127,7 +128,21 @@ public static partial class ConstructorFICCT
         float y = Y(k);
 
         // --- Losas: pasillo entero + baldosas en las filas (las del fondo pueden hundirse: LosaFragil_*).
-        CrearCaja("LosaPasillo", new Vector3(0f, y - GrosorLosa * 0.5f, 0f), new Vector3(48f, GrosorLosa, 4f), t, capa, mat.piso);
+        if (k == 3)
+        {
+            // Hueco en el pasillo oeste: llega la escalera que sube desde el piso 2 (X -22.4..-16.4, Z -1.9..-0.3).
+            CrearCaja("LosaPasillo_Oeste", new Vector3(-23.2f, y - GrosorLosa * 0.5f, 0f), new Vector3(1.6f, GrosorLosa, 4f), t, capa, mat.piso);
+            CrearCaja("LosaPasillo_JuntoHueco", new Vector3(-19.4f, y - GrosorLosa * 0.5f, 0.85f), new Vector3(6f, GrosorLosa, 2.3f), t, capa, mat.piso);
+            CrearCaja("LosaPasillo_Este", new Vector3(3.8f, y - GrosorLosa * 0.5f, 0f), new Vector3(40.4f, GrosorLosa, 4f), t, capa, mat.piso);
+            Baranda(t, "HuecoEscaleraPasillo_Largo", new Vector3(-19.4f, y, -0.3f), new Vector3(6f, 1.1f, 0.12f), capa, mat);
+            Baranda(t, "HuecoEscaleraPasillo_Fin", new Vector3(-22.4f, y, -1.1f), new Vector3(0.12f, 1.1f, 1.6f), capa, mat);
+            Rotulo(t, "ESCALERA AL PISO 2", new Vector3(-16.2f, y + 2.7f, -1.1f), Quaternion.Euler(0f, 90f, 0f), 0.03f);
+        }
+        else
+        {
+            CrearCaja("LosaPasillo", new Vector3(0f, y - GrosorLosa * 0.5f, 0f), new Vector3(48f, GrosorLosa, 4f), t, capa, mat.piso);
+        }
+        if (k == 2) ConstruirEscaleraPasilloP2(t, y, capa, mat);
         CrearBaldosas(t, k, y, -24f, -15f, true, capa, mat);
         CrearBaldosas(t, k, y, -6f, 24f, true, capa, mat);
         CrearBaldosas(t, k, y, -24f, 24f, false, capa, mat);
@@ -157,13 +172,13 @@ public static partial class ConstructorFICCT
             case 2:
                 lista.Add(new Ambiente("Dir. Carrera Informatica", -24f, -19.5f, true, anchoPuerta: 1.2f));
                 lista.Add(new Ambiente("Direccion de Carrera", -19.5f, -15f, true, anchoPuerta: 1.2f));
-                lista.Add(new Ambiente("Dir. Carrera Redes", -24f, -19f, false, anchoPuerta: 1.2f));
-                lista.Add(new Ambiente("Sala de Reuniones", -19f, -13.8f, false, anchoPuerta: 1.4f));
+                lista.Add(new Ambiente("Dir. Carrera Redes", -24f, -19f, false, anchoPuerta: 1.2f, puertaX: -23.2f));
+                lista.Add(new Ambiente("Sala de Reuniones", -19f, -13.8f, false, anchoPuerta: 1.4f, puertaX: -14.6f));
                 break;
             case 3:
                 lista.Add(new Ambiente("Decanatura", -24f, -19.5f, true, anchoPuerta: 1.2f));
                 lista.Add(new Ambiente("Decano", -19.5f, -15f, true, anchoPuerta: 1.2f));
-                lista.Add(new Ambiente("Vice Decanatura", -24f, -17f, false, anchoPuerta: 1.2f));
+                lista.Add(new Ambiente("Vice Decanatura", -24f, -17f, false, anchoPuerta: 1.2f, puertaX: -23.2f));
                 lista.Add(new Ambiente("Vice Decano", -17f, -13.8f, false, anchoPuerta: 1.2f));
                 break;
         }
@@ -203,13 +218,10 @@ public static partial class ConstructorFICCT
             }
         }
 
-        // --- Sillas de espera en el pasillo oeste (pisos 2 y 3).
-        if (k == 2 || k == 3)
+        // --- Cubículos en los baños.
+        foreach (Ambiente a in lista)
         {
-            for (float x = -22f; x <= -16.4f; x += 0.8f)
-            {
-                CrearCaja($"SillaEspera_{x:0.0}", new Vector3(x, y + 0.22f, -1.6f), new Vector3(0.5f, 0.45f, 0.5f), t, capa, mat.mueble);
-            }
+            if (a.nombre == "Baño") ConstruirCubiculosBano(t, a, y, capa, mat);
         }
 
         // --- Mobiliario.
@@ -221,8 +233,7 @@ public static partial class ConstructorFICCT
         }
         if (k != 3)
         {
-            CrearCaja("Banca_Descanso_1", new Vector3(13.5f, y + 0.22f, 7.8f), new Vector3(2.2f, 0.45f, 0.5f), t, capa, mat.mueble);
-            CrearCaja("Banca_Descanso_2", new Vector3(17f, y + 0.22f, 7.8f), new Vector3(2.2f, 0.45f, 0.5f), t, capa, mat.mueble);
+            CrearBancas(t, $"Descanso_N{k}", 15.15f, y, 6f, capa, mat);
         }
         foreach (Ambiente a in lista)
         {
@@ -230,6 +241,129 @@ public static partial class ConstructorFICCT
             float cx = (a.x0 + a.x1) * 0.5f;
             float zM = a.norte ? 7.6f : -7.6f;
             CrearCaja($"Mesas_{a.nombre}", new Vector3(cx, y + 0.4f, zM), new Vector3((a.x1 - a.x0) - 1.6f, 0.8f, 0.9f), t, capa, mat.mueble);
+        }
+    }
+
+    // Escalera recta en el pasillo oeste del piso 2 que sube solo al piso 3 (las rayitas rojas del plano).
+    static void ConstruirEscaleraPasilloP2(Transform t, float y, int capa, PaletaMateriales mat)
+    {
+        const float x0 = -22.4f, x1 = -16.4f, zC = -1.1f, ancho = 1.6f;
+        float corrida = x1 - x0;
+        float angulo = Mathf.Atan2(AlturaPiso, corrida) * Mathf.Rad2Deg;
+        float largo = Mathf.Sqrt(corrida * corrida + AlturaPiso * AlturaPiso) + 0.3f;
+        Quaternion rot = Quaternion.Euler(0f, 0f, angulo);
+        Vector3 normal = rot * Vector3.up;
+        Vector3 centroSup = new Vector3((x0 + x1) * 0.5f, y + AlturaPiso * 0.5f, zC);
+
+        GameObject rampa = CrearCaja("EscaleraPasillo_P2aP3", centroSup - normal * (GrosorLosa * 0.5f), new Vector3(largo, GrosorLosa, ancho), t, capa, mat.rampa);
+        rampa.transform.rotation = rot;
+        GameObject bar = CrearCaja("Baranda_EscaleraPasillo", new Vector3(centroSup.x, centroSup.y, zC + ancho * 0.5f) + normal * 0.55f, new Vector3(5.4f, 1.1f, 0.12f), t, capa, mat.baranda);
+        bar.transform.rotation = rot;
+        Rotulo(t, "ESCALERA AL PISO 3", new Vector3(x0 - 0.1f, y + 2.7f, zC), Quaternion.Euler(0f, -90f, 0f), 0.03f);
+    }
+
+    // Cubículos de inodoro contra la pared del fondo y un lavamanos junto a la pared oeste del baño.
+    static void ConstruirCubiculosBano(Transform t, Ambiente a, float y, int capa, PaletaMateriales mat)
+    {
+        const float anchoCub = 1.3f, fondoCub = 1.6f, alto = 2.0f, hueco = 0.65f;
+        float zFondo = a.norte ? 9f : -9f;
+        float signo = a.norte ? -1f : 1f;               // hacia el pasillo
+        float zFrente = zFondo + signo * fondoCub;
+        float zMedio = zFondo + signo * fondoCub * 0.5f;
+        int n = Mathf.FloorToInt((a.x1 - a.x0 - 0.5f) / anchoCub);
+        float inicio = a.x1 - 0.1f - n * anchoCub;
+        float panel = (anchoCub - hueco) * 0.5f;
+
+        for (int i = 0; i <= n; i++)
+        {
+            float x = inicio + i * anchoCub;
+            CrearCaja($"Cubiculo_Div_{a.x0:0}_{i}", new Vector3(x, y + alto * 0.5f, zMedio), new Vector3(0.06f, alto, fondoCub), t, capa, mat.paredExterior);
+        }
+        for (int i = 0; i < n; i++)
+        {
+            float sx = inicio + i * anchoCub;
+            CrearCaja($"Cubiculo_FrenteA_{a.x0:0}_{i}", new Vector3(sx + panel * 0.5f, y + alto * 0.5f, zFrente), new Vector3(panel, alto, 0.06f), t, capa, mat.paredExterior);
+            CrearCaja($"Cubiculo_FrenteB_{a.x0:0}_{i}", new Vector3(sx + anchoCub - panel * 0.5f, y + alto * 0.5f, zFrente), new Vector3(panel, alto, 0.06f), t, capa, mat.paredExterior);
+            CrearCaja($"Inodoro_{a.x0:0}_{i}", new Vector3(sx + anchoCub * 0.5f, y + 0.22f, zFondo + signo * 0.45f), new Vector3(0.42f, 0.44f, 0.6f), t, capa, mat.lamparaEncendida);
+            CrearCaja($"Tanque_{a.x0:0}_{i}", new Vector3(sx + anchoCub * 0.5f, y + 0.6f, zFondo + signo * 0.18f), new Vector3(0.45f, 0.4f, 0.18f), t, capa, mat.lamparaEncendida);
+        }
+        float zLav = a.norte ? 4.2f : -4.2f;
+        CrearCaja($"Lavamanos_{a.x0:0}", new Vector3(a.x0 + 0.38f, y + 0.42f, zLav), new Vector3(0.55f, 0.85f, 2.0f), t, capa, mat.lamparaEncendida);
+        GameObject espejo = CrearCaja($"Espejo_{a.x0:0}", new Vector3(a.x0 + 0.13f, y + 1.55f, zLav), new Vector3(0.03f, 0.8f, 1.8f), t, 0, mat.pcPantalla);
+        Object.DestroyImmediate(espejo.GetComponent<Collider>());
+    }
+
+    // Tres bancas paralelas orientadas norte-sur, con respaldo (como en el plano).
+    static void CrearBancas(Transform t, string prefijo, float xCentro, float y, float zCentro, int capa, PaletaMateriales mat)
+    {
+        for (int i = 0; i < 3; i++)
+        {
+            float x = xCentro + (i - 1) * 2.4f;
+            CrearCaja($"Banca_{prefijo}_{i + 1}", new Vector3(x, y + 0.23f, zCentro), new Vector3(0.6f, 0.45f, 2.2f), t, capa, mat.mueble);
+            CrearCaja($"Respaldo_{prefijo}_{i + 1}", new Vector3(x - 0.27f, y + 0.65f, zCentro), new Vector3(0.08f, 0.5f, 2.2f), t, capa, mat.mueble);
+        }
+    }
+
+    // =====================================================================
+    // ESCALERA INTERIOR EN "U" (como la real): subís un tramo, descanso, doblás a la derecha y subís otro tramo.
+    //  Local: u (X) 0..9, v (Z) 0..7. Descanso de piso u 0..1.5 (entrada desde el pasillo, v=0 da al pasillo).
+    //  Tramo 1: carril A (v 3.5..7), u 1.5→7.5, sube media altura. Descanso intermedio u 7.5..9.
+    //  Tramo 2: carril B (v 0..3.5), u 7.5→1.5, sube la otra media altura y llega al piso siguiente.
+    // =====================================================================
+    static void ConstruirEscaleraU(Transform marco, int capa, PaletaMateriales mat)
+    {
+        const float corrida = 6f;
+        float media = AlturaPiso * 0.5f;
+        float angulo = Mathf.Atan2(media, corrida) * Mathf.Rad2Deg;
+        float largo = Mathf.Sqrt(corrida * corrida + media * media) + 0.3f;
+
+        for (int k = 0; k < Niveles; k++)
+        {
+            float y = Y(k);
+            if (k > 0)
+            {
+                CajaLocal(marco, $"EscInt_DescansoPiso_N{k}", new Vector3(0.75f, y - 0.1f, 3.5f), new Vector3(1.5f, GrosorLosa, 7f), Quaternion.identity, capa, mat.piso);
+            }
+            // Baranda hacia el pasillo (no tapa la entrada del descanso u 0..1.5).
+            CajaLocal(marco, $"EscInt_BarPasillo_N{k}", new Vector3(5.25f, y + 0.55f, 0f), new Vector3(7.5f, 1.1f, 0.12f), Quaternion.identity, capa, mat.baranda);
+            if (k == Niveles - 1)
+            {
+                // Último piso: baranda entre el descanso y el hueco del tramo 1 que viene de abajo.
+                CajaLocal(marco, $"EscInt_BarHueco_N{k}", new Vector3(1.5f, y + 0.55f, 5.25f), new Vector3(0.12f, 1.1f, 3.5f), Quaternion.identity, capa, mat.baranda);
+                continue;
+            }
+
+            // Descanso intermedio.
+            CajaLocal(marco, $"EscInt_DescansoMedio_N{k}", new Vector3(8.25f, y + media - 0.1f, 3.5f), new Vector3(1.5f, GrosorLosa, 7f), Quaternion.identity, capa, mat.piso);
+
+            for (int tramo = 0; tramo < 2; tramo++)
+            {
+                bool t1 = tramo == 0;
+                float vc = t1 ? 5.25f : 1.75f;
+                float yBase = y + (t1 ? 0f : media);
+                Quaternion rot = Quaternion.Euler(0f, 0f, t1 ? angulo : -angulo);
+                Vector3 normal = rot * Vector3.up;
+                Vector3 centroSup = new Vector3(4.5f, yBase + media * 0.5f, vc);
+
+                // Rampa invisible (la pisan el jugador y el NavMesh) + escalones visibles.
+                GameObject rampa = CajaLocal(marco, $"EscInt_Rampa_N{k}_T{tramo + 1}", centroSup - normal * (GrosorLosa * 0.5f), new Vector3(largo, GrosorLosa, 3.3f), rot, capa, mat.rampa);
+                rampa.GetComponent<Renderer>().enabled = false;
+                const int escalones = 10;
+                float huella = corrida / escalones;
+                float contra = media / escalones;
+                for (int e = 0; e < escalones; e++)
+                {
+                    float u = t1 ? 1.5f + huella * (e + 0.5f) : 7.5f - huella * (e + 0.5f);
+                    float tope = yBase + contra * (e + 1f) - contra * 0.5f;
+                    GameObject esc = CajaLocal(marco, $"EscInt_Escalon_N{k}_T{tramo + 1}_{e}", new Vector3(u, tope - 0.15f, vc), new Vector3(huella + 0.02f, 0.3f, 3.3f), Quaternion.identity, 0, mat.rampa);
+                    Object.DestroyImmediate(esc.GetComponent<Collider>());
+                }
+
+                // Barandas inclinadas: entre carriles y, en el tramo 2, del lado del pasillo.
+                CajaLocal(marco, $"EscInt_BarCentro_N{k}_T{tramo + 1}", new Vector3(4.5f, centroSup.y, 3.5f) + normal * 0.55f, new Vector3(5.4f, 1.1f, 0.12f), rot, capa, mat.baranda);
+                if (!t1)
+                    CajaLocal(marco, $"EscInt_BarLado_N{k}", new Vector3(4.5f, centroSup.y, 0.06f) + normal * 0.55f, new Vector3(5.4f, 1.1f, 0.12f), rot, capa, mat.baranda);
+            }
         }
     }
 
@@ -243,8 +377,8 @@ public static partial class ConstructorFICCT
             for (int j = 0; j < 2; j++)
             {
                 // Solo las del fondo de cada fila (lejos del pasillo) se pueden hundir.
-                string prefijo = j == 1 ? "LosaFragil" : "LosaPiso";
                 float cx = xMin + ancho * (i + 0.5f);
+                string prefijo = j == 1 && cx < 15.5f ? "LosaFragil" : "LosaPiso";   // los baños no se hunden
                 CrearCaja($"{prefijo}_{k}_{(norte ? "N" : "S")}{i}_{j}", new Vector3(cx, y - GrosorLosa * 0.5f, zCentros[j]),
                     new Vector3(ancho - 0.02f, GrosorLosa, 3.48f), t, capa, mat.piso);
             }
@@ -256,7 +390,7 @@ public static partial class ConstructorFICCT
     {
         float zPasillo = a.norte ? 2f : -2f;
         float zFondo = a.norte ? 9f : -9f;
-        float cx = (a.x0 + a.x1) * 0.5f;
+        float cx = float.IsNaN(a.puertaX) ? (a.x0 + a.x1) * 0.5f : a.puertaX;
 
         ParedX($"Lado_{a.nombre}_{a.x0:0.0}", a.x0, Mathf.Min(zPasillo, zFondo), Mathf.Max(zPasillo, zFondo), y, 0f, 0f, t, capa, mat.pared);
         ParedX($"Lado_{a.nombre}_{a.x1:0.0}", a.x1, Mathf.Min(zPasillo, zFondo), Mathf.Max(zPasillo, zFondo), y, 0f, 0f, t, capa, mat.pared);
@@ -316,6 +450,12 @@ public static partial class ConstructorFICCT
     }
 
     static void Rotulo(Transform padre, string texto, Vector3 pos, Quaternion rot, float tamano)
+    {
+        RotuloCara(padre, texto, pos, rot, tamano);
+        RotuloCara(padre, texto, pos, rot * Quaternion.Euler(0f, 180f, 0f), tamano);
+    }
+
+    static void RotuloCara(Transform padre, string texto, Vector3 pos, Quaternion rot, float tamano)
     {
         GameObject obj = new GameObject($"Cartel_{texto.Replace("\n", " ")}");
         obj.transform.SetParent(padre, false);
@@ -437,15 +577,9 @@ public static partial class ConstructorFICCT
         CrearCaja("Vereda", new Vector3(0f, -0.1f, -10.5f), new Vector3(48f, 0.2f, 3f), t, capa, mat.patio);
         CrearCaja("VeredaEste", new Vector3(28.5f, -0.1f, -1f), new Vector3(9f, 0.2f, 20f), t, capa, mat.patio);
 
-        // Zona de asientos frente a la Sala de Docentes (3 bancas paralelas).
-        CrearCaja("Plazoleta", new Vector3(-18f, -0.09f, -14.5f), new Vector3(9f, 0.2f, 6f), t, capa, mat.patio);
-        for (int i = 0; i < 3; i++)
-        {
-            float x = -20.5f + i * 2.5f;
-            CrearCaja($"Banca_{i + 1}", new Vector3(x, 0.23f, -14.5f), new Vector3(0.6f, 0.45f, 2.2f), t, capa, mat.mueble);
-            CrearCaja($"Respaldo_{i + 1}", new Vector3(x - 0.27f, 0.65f, -14.5f), new Vector3(0.08f, 0.5f, 2.2f), t, capa, mat.mueble);
-        }
-        Rotulo(t, "ASIENTOS", new Vector3(-18f, 1.6f, -17.6f), Quaternion.Euler(0f, 180f, 0f), 0.05f);
+        // Zona de asientos bajo el edificio (galería), frente a la Sala de Docentes: 3 bancas paralelas.
+        CrearBancas(t, "Asientos_PB", -19.5f, 0f, -5.5f, capa, mat);
+        Rotulo(t, "ASIENTOS", new Vector3(-19.5f, 2.6f, -8.6f), Quaternion.Euler(0f, 180f, 0f), 0.04f);
 
         // Parqueo: cordón, asfalto, líneas y autos.
         CrearCaja("Cordon_Parqueo", new Vector3(10f, 0.075f, -16f), new Vector3(28f, 0.15f, 0.3f), t, capa, mat.paredExterior);
@@ -695,14 +829,14 @@ public static partial class ConstructorFICCT
     static void ConstruirRutaBloqueadaReal(Transform padre, Transform padreFuegos, PaletaMateriales mat, List<SenalSalida> senalesAfectadas)
     {
         // Un derrumbe tapa el pie de la escalera interior en planta baja: hay que bajar por la escalera de emergencia.
-        Vector3 c = new Vector3(-14.25f, 0f, 7.25f);
+        Vector3 c = new Vector3(-13.75f, 0f, 5.5f);
         GameObject bloqueo = new GameObject("RutaBloqueada_EscaleraInterior");
         bloqueo.transform.SetParent(padre, false);
         bloqueo.transform.position = c;
 
         GameObject visual = new GameObject("DerrumbeVisual");
         visual.transform.SetParent(bloqueo.transform, false);
-        GameObject viga = CrearCaja("VigaCaida", c + new Vector3(0f, 0.65f, 0f), new Vector3(1.4f, 1.3f, 3.6f), visual.transform, 0, mat.escombro);
+        GameObject viga = CrearCaja("VigaCaida", c + new Vector3(0f, 0.65f, 0f), new Vector3(1.4f, 1.3f, 5.5f), visual.transform, 0, mat.escombro);
         viga.isStatic = false;
         viga.transform.rotation = Quaternion.Euler(6f, 8f, -10f);
         GameObject e1 = CrearCaja("Escombro1", c + new Vector3(0.2f, 0.5f, -1.2f), new Vector3(1.1f, 1f, 1.1f), visual.transform, 0, mat.escombro);
@@ -714,8 +848,8 @@ public static partial class ConstructorFICCT
 
         NavMeshObstacle obstaculo = bloqueo.AddComponent<NavMeshObstacle>();
         obstaculo.shape = NavMeshObstacleShape.Box;
-        obstaculo.center = new Vector3(0.05f, 1.3f, 0f);
-        obstaculo.size = new Vector3(2.0f, 2.8f, 4.0f);
+        obstaculo.center = new Vector3(0f, 1.3f, 0f);
+        obstaculo.size = new Vector3(2.6f, 2.8f, 7.0f);
         obstaculo.carving = true;
         obstaculo.carveOnlyStationary = false;
         obstaculo.enabled = false;   // RutaBloqueada lo enciende recién al derrumbarse
@@ -791,14 +925,19 @@ public static partial class ConstructorFICCT
             }
         }
 
+        // Puntaje: estudiante 5, docente 10, decano 30.
         CrearPersonaNecesitada(prefabMujer ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Desorientada_P1",
-            new Vector3(9f, Y(1), -0.5f), "persona desorientada (Piso 1)", mat, rng, paleta);
+            new Vector3(9f, Y(1), -0.5f), "estudiante desorientada (Piso 1)", mat, rng, paleta, 5);
+        CrearPersonaNecesitada(prefabHombre ?? prefabRespaldo, padre, puntoEncuentro, "Docente_Herido_P1",
+            new Vector3(-17.15f, Y(1), 5.5f), "docente herido (Oficina, Piso 1)", mat, rng, paleta, 10);
         CrearPersonaNecesitada(prefabHombre ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Atrapada_P2",
-            new Vector3(3.3f, Y(2), 5.5f), "estudiante atrapado (Piso 2)", mat, rng, paleta);
-        CrearPersonaNecesitada(prefabMujer ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Herida_P3",
-            new Vector3(-17.25f, Y(3), 5.5f), "persona herida (Decano, Piso 3)", mat, rng, paleta);
+            new Vector3(3.3f, Y(2), 5.5f), "estudiante atrapado (Aula, Piso 2)", mat, rng, paleta, 5);
+        CrearPersonaNecesitada(prefabHombre ?? prefabRespaldo, padre, puntoEncuentro, "Decano_P3",
+            new Vector3(-17.25f, Y(3), 6f), "DECANO (Piso 3)", mat, rng, paleta, 30);
         CrearPersonaNecesitada(prefabHombre ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Atrapada_P4",
-            new Vector3(-19.5f, Y(4), 0f), "docente atrapado (Auditorio, Piso 4)", mat, rng, paleta);
+            new Vector3(-19.5f, Y(4), 0f), "docente atrapado (Auditorio, Piso 4)", mat, rng, paleta, 10);
+        CrearPersonaNecesitada(prefabMujer ?? prefabRespaldo, padre, puntoEncuentro, "Estudiante_Bano_P4",
+            new Vector3(21.5f, Y(4), 4f), "estudiante atrapada (Baño, Piso 4)", mat, rng, paleta, 5);
     }
 
     // Red de seguridad: muros invisibles y techo invisible alrededor de todo el predio.

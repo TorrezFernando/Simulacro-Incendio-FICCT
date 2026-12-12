@@ -49,7 +49,9 @@ public class PantallaResultados : MonoBehaviour
         bool alarmaOk,
         bool puertaOk,
         bool rescatesOk,
-        bool patioOk)
+        bool patioOk,
+        int puntaje = 0,
+        int puntajeMaximo = 0)
     {
         visible = true;
 
@@ -77,7 +79,8 @@ public class PantallaResultados : MonoBehaviour
                 $"Tiempo de evacuación: {min:00}:{seg:00}\n"
               + $"Personas evacuadas al patio: {salvadasTotal} / {totalPersonas}\n"
               + $"Personas atrapadas/desorientadas salvadas: {rescatadas} / {totalNecesitadas}\n"
-              + $"Misiones cumplidas: {misionesHechas} / 4";
+              + $"Misiones cumplidas: {misionesHechas} / 4\n"
+              + $"PUNTAJE: {puntaje} / {puntajeMaximo} pts  (estudiante 5, docente 10, decano 30)";
         }
 
         if (textoMisiones != null)

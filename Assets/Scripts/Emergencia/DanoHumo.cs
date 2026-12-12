@@ -64,7 +64,7 @@ public class DanoHumo : MonoBehaviour
         {
             return;
         }
-        if (ZonaSegura.Contiene(transform.position) || !zonaInterior.Contains(transform.position))
+        if (ZonaSegura.Contiene(transform.position) || !zonaInterior.Contains(transform.position) || ZonaAireLibre.Contiene(transform.position))
         {
             return;
         }
