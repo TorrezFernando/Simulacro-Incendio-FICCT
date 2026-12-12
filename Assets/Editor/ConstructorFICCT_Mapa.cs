@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.IO;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.AI;
@@ -965,9 +966,7 @@ public static partial class ConstructorFICCT
     static void PonerCaraDecano(Transform decano)
     {
         if (decano == null) return;
-        Texture2D foto = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/FICCT/Decano.png")
-            ?? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/FICCT/Decano.jpg")
-            ?? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/FICCT/Decano.jpeg");
+        bool hayFoto = File.Exists("Assets/Textures/FICCT/Decano.png") || File.Exists("Assets/Textures/FICCT/Decano.jpg");
 
         Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         Material traje = GuardarMaterial("Mat_TrajeDecano", lit, new Color(0.08f, 0.08f, 0.1f), 0.3f);
@@ -978,35 +977,191 @@ public static partial class ConstructorFICCT
                 r.sharedMaterial = traje;
         }
 
-        if (foto == null)
+        if (!hayFoto)
         {
             Debug.Log("[ConstructorFICCT] No hay foto del decano en Assets/Textures/FICCT/Decano.png (o .jpg): queda con cara genérica.");
             return;
         }
+        CabezaRealistaDecano(decano);
+    }
+
+    // Cabeza modelada para el decano: elipsoide en dos mitades; la mitad delantera lleva la foto proyectada
+    // (con bordes fundidos al tono de piel de la propia foto) y la trasera pelo arriba y piel en la nuca.
+    // Además orejas, nariz, cuello del tono de la foto y cuello de camisa blanco.
+    static void CabezaRealistaDecano(Transform decano)
+    {
         Transform cabeza = null;
         foreach (Transform h in decano.GetComponentsInChildren<Transform>(true))
         {
-            if (h.name == "Cabeza") cabeza = h;
-            if (h.name == "OjoIzq" || h.name == "OjoDer") h.gameObject.SetActive(false);
+            switch (h.name)
+            {
+                case "Cabeza": cabeza = h; break;
+                case "OjoIzq": case "OjoDer": case "Cabello": case "CabelloTrasero": case "CaraDecano":
+                    h.gameObject.SetActive(false); break;
+            }
         }
         if (cabeza == null) return;
+        string rutaFoto = File.Exists("Assets/Textures/FICCT/Decano.png") ? "Assets/Textures/FICCT/Decano.png" : "Assets/Textures/FICCT/Decano.jpg";
+        if (!File.Exists(rutaFoto)) return;
 
-        Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? lit;
-        Material matCara = GuardarMaterial("Mat_CaraDecano", unlit, Color.white, 0f);
-        if (matCara.HasProperty("_BaseMap")) matCara.SetTexture("_BaseMap", foto);
-        if (matCara.HasProperty("_MainTex")) matCara.SetTexture("_MainTex", foto);
-        EditorUtility.SetDirty(matCara);
+        Texture2D foto = new Texture2D(2, 2);
+        foto.LoadImage(File.ReadAllBytes(rutaFoto));
+        Color piel = Promedio(foto, 0.22f, 0.40f, 0.12f) * 0.5f + Promedio(foto, 0.78f, 0.40f, 0.12f) * 0.5f;
+        Color pelo = Promedio(foto, 0.5f, 0.95f, 0.06f);
 
-        GameObject cara = GameObject.CreatePrimitive(PrimitiveType.Quad);
-        cara.name = "CaraDecano";
-        Object.DestroyImmediate(cara.GetComponent<Collider>());
-        cara.transform.SetParent(cabeza.parent, false);
-        float aspecto = foto.height > 0 ? (float)foto.width / foto.height : 0.8f;
-        float alto = 0.31f;
-        cara.transform.localPosition = cabeza.localPosition + new Vector3(0f, 0.005f, cabeza.localScale.z * 0.5f + 0.03f);
-        cara.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-        cara.transform.localScale = new Vector3(alto * aspecto, alto, 1f);
-        cara.GetComponent<Renderer>().sharedMaterial = matCara;
+        // Textura 1024x512: izquierda = frente (foto fundida), derecha = nuca (pelo arriba, piel abajo).
+        const int H = 512;
+        Texture2D tex = new Texture2D(H * 2, H, TextureFormat.RGB24, false);
+        float escala = (float)foto.height / H;
+        float anchoFoto = foto.width / escala;
+        for (int y = 0; y < H; y++)
+        {
+            float v = y / (float)(H - 1);
+            Color relleno = v > 0.62f ? pelo : Color.Lerp(piel, pelo, Mathf.InverseLerp(0.5f, 0.62f, v));
+            for (int x = 0; x < H; x++)
+            {
+                float fx = (x - (H - anchoFoto) * 0.5f) / anchoFoto;
+                Color c = relleno;
+                if (fx >= 0f && fx <= 1f)
+                {
+                    Color f = foto.GetPixelBilinear(fx, v);
+                    // Fundido elíptico hacia el borde (la foto queda centrada en la cara).
+                    float dx = (fx - 0.5f) / 0.42f, dy = (v - 0.47f) / 0.55f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = 1f - Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 0.95f, d));
+                    Color fondo = Color.Lerp(piel, pelo, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.6f, 0.8f, v)));
+                    c = Color.Lerp(fondo, f, a);
+                }
+                tex.SetPixel(x, y, c);
+                float vNuca = v;
+                tex.SetPixel(H + x, y, vNuca > 0.35f ? pelo : Color.Lerp(piel, pelo, Mathf.InverseLerp(0.25f, 0.35f, vNuca)));
+            }
+        }
+        tex.Apply();
+        string rutaTex = "Assets/Textures/FICCT/Decano_Cabeza.png";
+        File.WriteAllBytes(rutaTex, tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        Object.DestroyImmediate(foto);
+        AssetDatabase.ImportAsset(rutaTex, ImportAssetOptions.ForceUpdate);
+        TextureImporter imp = AssetImporter.GetAtPath(rutaTex) as TextureImporter;
+        if (imp != null) { imp.wrapMode = TextureWrapMode.Clamp; imp.SaveAndReimport(); }
+        Texture2D texCabeza = AssetDatabase.LoadAssetAtPath<Texture2D>(rutaTex);
+
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        Material matCabeza = GuardarMaterial("Mat_CabezaDecano", lit, Color.white, 0.18f);
+        if (matCabeza.HasProperty("_BaseMap")) matCabeza.SetTexture("_BaseMap", texCabeza);
+        if (matCabeza.HasProperty("_MainTex")) matCabeza.SetTexture("_MainTex", texCabeza);
+        EditorUtility.SetDirty(matCabeza);
+        Material matPiel = GuardarMaterial("Mat_PielDecano", lit, piel, 0.15f);
+        Material matCamisa = GuardarMaterial("Mat_CamisaDecano", lit, new Color(0.92f, 0.92f, 0.94f), 0.2f);
+
+        // Malla de cabeza.
+        Mesh malla = AssetDatabase.LoadAssetAtPath<Mesh>("Assets/Textures/FICCT/Decano_Cabeza.asset");
+        if (malla == null)
+        {
+            malla = MallaCabeza();
+            AssetDatabase.CreateAsset(malla, "Assets/Textures/FICCT/Decano_Cabeza.asset");
+        }
+        GameObject nueva = new GameObject("CabezaDecano");
+        nueva.transform.SetParent(cabeza.parent, false);
+        nueva.transform.localPosition = cabeza.localPosition + new Vector3(0f, 0.01f, 0f);
+        nueva.transform.localScale = new Vector3(0.205f, 0.265f, 0.235f);
+        nueva.AddComponent<MeshFilter>().sharedMesh = malla;
+        nueva.AddComponent<MeshRenderer>().sharedMaterial = matCabeza;
+        cabeza.GetComponent<Renderer>().enabled = false;
+
+        Vector3 c0 = nueva.transform.localPosition;
+        ParteDecano("OrejaIzq", PrimitiveType.Sphere, cabeza.parent, c0 + new Vector3(-0.103f, -0.005f, 0f), new Vector3(0.028f, 0.062f, 0.045f), matPiel);
+        ParteDecano("OrejaDer", PrimitiveType.Sphere, cabeza.parent, c0 + new Vector3(0.103f, -0.005f, 0f), new Vector3(0.028f, 0.062f, 0.045f), matPiel);
+        // ParteDecano("Nariz", PrimitiveType.Sphere, cabeza.parent, c0 + new Vector3(0f, -0.028f, 0.112f), new Vector3(0.032f, 0.05f, 0.03f), matPiel);
+        // ParteDecano("CuelloCamisa", PrimitiveType.Cube, cabeza.parent, new Vector3(0f, 1.415f, 0.055f), new Vector3(0.15f, 0.05f, 0.03f), matCamisa);
+        foreach (Renderer r in decano.GetComponentsInChildren<Renderer>(true))
+        {
+            if (r.name == "Cuello" || r.name == "Antebrazo" || r.name == "Mano") r.sharedMaterial = matPiel;
+        }
+    }
+
+    static void ParteDecano(string nombre, PrimitiveType tipo, Transform padre, Vector3 pos, Vector3 escala, Material mat)
+    {
+        GameObject o = GameObject.CreatePrimitive(tipo);
+        o.name = nombre;
+        Object.DestroyImmediate(o.GetComponent<Collider>());
+        o.transform.SetParent(padre, false);
+        o.transform.localPosition = pos;
+        o.transform.localScale = escala;
+        o.GetComponent<Renderer>().sharedMaterial = mat;
+    }
+
+    static Color Promedio(Texture2D t, float u, float v, float radio)
+    {
+        Color suma = Color.black;
+        int n = 0;
+        for (float a = -radio; a <= radio; a += radio / 4f)
+            for (float b = -radio; b <= radio; b += radio / 4f)
+            {
+                suma += t.GetPixelBilinear(Mathf.Clamp01(u + a * 0.5f), Mathf.Clamp01(v + b * 0.5f));
+                n++;
+            }
+        return suma / Mathf.Max(1, n);
+    }
+
+    // Elipsoide unitario (radio 0.5) en dos mitades con UV independientes:
+    // frente (z >= 0): proyección frontal a la mitad izquierda de la textura; nuca: mitad derecha.
+    static Mesh MallaCabeza()
+    {
+        const int lon = 24, lat = 24;
+        List<Vector3> v = new List<Vector3>();
+        List<Vector3> n = new List<Vector3>();
+        List<Vector2> uv = new List<Vector2>();
+        List<int> tri = new List<int>();
+        for (int mitad = 0; mitad < 2; mitad++)
+        {
+            int b = v.Count;
+            for (int j = 0; j <= lat; j++)
+            {
+                float phi = Mathf.Lerp(-Mathf.PI / 2f, Mathf.PI / 2f, j / (float)lat);
+                for (int i = 0; i <= lon; i++)
+                {
+                    float th = Mathf.Lerp(-Mathf.PI / 2f, Mathf.PI / 2f, i / (float)lon) + (mitad == 1 ? Mathf.PI : 0f);
+                    Vector3 p = new Vector3(Mathf.Cos(phi) * Mathf.Sin(th), Mathf.Sin(phi), Mathf.Cos(phi) * Mathf.Cos(th)) * 0.5f;
+                    // Mentón un poco más angosto y frente/mandíbula algo más planas, para que parezca cabeza y no pelota.
+                    if (p.y < 0f) { p.x *= 1f + p.y * 0.35f; }
+                    if (p.z > 0f) { p.z *= 0.94f; }
+                    v.Add(p);
+                    n.Add(p.normalized);
+                    float u = p.x + 0.5f;
+                    float vv = p.y + 0.5f;
+                    uv.Add(mitad == 0 ? new Vector2(u * 0.5f, vv) : new Vector2(0.5f + (1f - u) * 0.5f, vv));
+                }
+            }
+            for (int j = 0; j < lat; j++)
+            {
+                for (int i = 0; i < lon; i++)
+                {
+                    int a = b + j * (lon + 1) + i, c = a + 1, d = a + lon + 1, e = d + 1;
+                    AgregarTri(tri, v, a, d, c);
+                    AgregarTri(tri, v, c, d, e);
+                }
+            }
+        }
+        Mesh m = new Mesh { name = "CabezaDecano" };
+        m.SetVertices(v);
+        m.SetNormals(n);
+        m.SetUVs(0, uv);
+        m.SetTriangles(tri, 0);
+        m.RecalculateNormals();
+        m.RecalculateBounds();
+        return m;
+    }
+
+    // Agrega el triángulo con el orden que deja su cara hacia afuera.
+    static void AgregarTri(List<int> tri, List<Vector3> v, int a, int b, int c)
+    {
+        Vector3 nor = Vector3.Cross(v[b] - v[a], v[c] - v[a]);
+        Vector3 centro = (v[a] + v[b] + v[c]) / 3f;
+        if (nor.sqrMagnitude < 1e-12f) return;
+        if (Vector3.Dot(nor, centro) >= 0f) tri.AddRange(new[] { a, b, c });
+        else tri.AddRange(new[] { a, c, b });
     }
 
     // Red de seguridad: muros invisibles y techo invisible alrededor de todo el predio.
