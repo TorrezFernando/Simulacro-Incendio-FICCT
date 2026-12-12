@@ -85,6 +85,8 @@ public static partial class ConstructorFICCT
             new Vector3(48.4f, GrosorLosa, 18.4f), padre, capa, mat.paredExterior);
 
         ConstruirExteriorReal(padre, capa, mat);
+        DetallesFachada(padre, capa, mat);
+        BarandasRealistas(padre, mat);
     }
 
     static void ConstruirPlantaBaja(Transform t, int capa, PaletaMateriales mat)
@@ -107,7 +109,7 @@ public static partial class ConstructorFICCT
         };
         foreach (Ambiente a in ambientes) ConstruirAmbiente(t, a, 0, y, capa, mat);
 
-        // Muros exteriores de la fila norte (la galería queda abierta).
+        MuroVentanas(t, "MuroNorte", -24f, 24f, true, y, capa, mat);
         CrearCaja("MuroNorte", new Vector3(0f, y + AlturaPared * 0.5f, 9f), new Vector3(48f, AlturaPared, GrosorPared), t, capa, mat.paredExterior);
         ParedX("MuroOeste", -24f, 2f, 9f, y, 0f, 0f, t, capa, mat.paredExterior);
         ParedX("MuroEste", 24f, 2f, 9f, y, 0f, 0f, t, capa, mat.paredExterior);
@@ -198,8 +200,8 @@ public static partial class ConstructorFICCT
         if (k == 1)
         {
             // Balcón abierto al oeste (X -24..-19.3), con baranda.
-            CrearCaja("MuroNorte", new Vector3(2.35f, y + AlturaPared * 0.5f, 9f), new Vector3(43.3f, AlturaPared, GrosorPared), t, capa, mat.paredExterior);
-            CrearCaja("MuroSur", new Vector3(2.35f, y + AlturaPared * 0.5f, -9f), new Vector3(43.3f, AlturaPared, GrosorPared), t, capa, mat.paredExterior);
+            MuroVentanas(t, "MuroNorte", -19.3f, 24f, true, y, capa, mat);
+            MuroVentanas(t, "MuroSur", -19.3f, 24f, false, y, capa, mat);
             Baranda(t, "BalconOeste", new Vector3(-24f, y, 0f), new Vector3(0.12f, 1.1f, 18f), capa, mat);
             Baranda(t, "BalconNorte", new Vector3(-21.65f, y, 9f), new Vector3(4.7f, 1.1f, 0.12f), capa, mat);
             Baranda(t, "BalconSur", new Vector3(-21.65f, y, -9f), new Vector3(4.7f, 1.1f, 0.12f), capa, mat);
@@ -207,8 +209,8 @@ public static partial class ConstructorFICCT
         }
         else
         {
-            CrearCaja("MuroNorte", new Vector3(0f, y + AlturaPared * 0.5f, 9f), new Vector3(48f, AlturaPared, GrosorPared), t, capa, mat.paredExterior);
-            CrearCaja("MuroSur", new Vector3(0f, y + AlturaPared * 0.5f, -9f), new Vector3(48f, AlturaPared, GrosorPared), t, capa, mat.paredExterior);
+            MuroVentanas(t, "MuroNorte", -24f, 24f, true, y, capa, mat);
+            MuroVentanas(t, "MuroSur", -24f, 24f, false, y, capa, mat);
             ParedX("MuroOeste", -24f, -9f, 9f, y, 0f, 0f, t, capa, mat.paredExterior);
         }
         // Este: puerta a la escalera exterior de emergencia.
@@ -997,6 +999,7 @@ public static partial class ConstructorFICCT
             {
                 case "Cabeza": cabeza = h; break;
                 case "OjoIzq": case "OjoDer": case "Cabello": case "CabelloTrasero": case "CaraDecano":
+                case "Nariz": case "Boca": case "CejaIzq": case "CejaDer":
                     h.gameObject.SetActive(false); break;
             }
         }

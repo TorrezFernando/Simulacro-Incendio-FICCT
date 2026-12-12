@@ -103,6 +103,7 @@ public static class GeneradorPersonasFICCT
             switch (r.gameObject.name)
             {
                 case "Cabeza":
+                case "Nariz":
                 case "Cuello":
                 case "Antebrazo":
                 case "Mano":
@@ -123,11 +124,14 @@ public static class GeneradorPersonasFICCT
                 case "CabelloLargo":
                 case "CabelloIzq":
                 case "CabelloDer":
+                case "CejaIzq":
+                case "CejaDer":
                     r.sharedMaterial = cabello;
                     break;
                 case "Zapato":
                 case "OjoIzq":
                 case "OjoDer":
+                case "Boca":
                     r.sharedMaterial = paleta.calzado;
                     break;
             }
@@ -311,10 +315,10 @@ public static class GeneradorPersonasFICCT
         CrearParte(PrimitiveType.Cube, "Zapato", piernaDer, new Vector3(0f, -0.775f, 0.045f), new Vector3(0.125f, 0.09f, 0.23f), calzado);
 
         // Cadera, torso y chaleco naranja (oculto por defecto).
-        CrearParte(PrimitiveType.Cube, "Cadera", cuerpo, new Vector3(0f, 0.84f, 0f), new Vector3(0.37f, 0.12f, 0.20f), ropaInf);
-        CrearParte(PrimitiveType.Cube, "Torso", cuerpo, new Vector3(0f, 1.15f, 0f), new Vector3(0.41f, 0.54f, 0.22f), ropaSup);
+        CrearParte(PrimitiveType.Capsule, "Cadera", cuerpo, new Vector3(0f, 0.86f, 0f), new Vector3(0.37f, 0.09f, 0.21f), ropaInf);
+        CrearParte(PrimitiveType.Capsule, "Torso", cuerpo, new Vector3(0f, 1.15f, 0f), new Vector3(0.41f, 0.29f, 0.23f), ropaSup);
 
-        GameObject chaleco = CrearParte(PrimitiveType.Cube, "Chaleco", cuerpo, new Vector3(0f, 1.15f, 0f), new Vector3(0.44f, 0.45f, 0.25f), chalecoMat);
+        GameObject chaleco = CrearParte(PrimitiveType.Capsule, "Chaleco", cuerpo, new Vector3(0f, 1.13f, 0f), new Vector3(0.44f, 0.25f, 0.26f), chalecoMat);
         chaleco.SetActive(false);
 
         // Brazos con pivote en los hombros.
@@ -335,6 +339,10 @@ public static class GeneradorPersonasFICCT
         CrearParte(PrimitiveType.Cube, "CabelloTrasero", cuerpo, new Vector3(0f, 1.59f, -0.065f), new Vector3(0.22f, 0.16f, 0.13f), cabello);
         CrearParte(PrimitiveType.Sphere, "OjoIzq", cuerpo, new Vector3(-0.045f, 1.615f, 0.112f), new Vector3(0.025f, 0.025f, 0.02f), calzado);
         CrearParte(PrimitiveType.Sphere, "OjoDer", cuerpo, new Vector3(0.045f, 1.615f, 0.112f), new Vector3(0.025f, 0.025f, 0.02f), calzado);
+        CrearParte(PrimitiveType.Cube, "CejaIzq", cuerpo, new Vector3(-0.046f, 1.645f, 0.11f), new Vector3(0.05f, 0.012f, 0.02f), cabello);
+        CrearParte(PrimitiveType.Cube, "CejaDer", cuerpo, new Vector3(0.046f, 1.645f, 0.11f), new Vector3(0.05f, 0.012f, 0.02f), cabello);
+        CrearParte(PrimitiveType.Sphere, "Nariz", cuerpo, new Vector3(0f, 1.59f, 0.118f), new Vector3(0.03f, 0.045f, 0.035f), piel);
+        CrearParte(PrimitiveType.Cube, "Boca", cuerpo, new Vector3(0f, 1.552f, 0.106f), new Vector3(0.055f, 0.012f, 0.02f), calzado);
     }
 
     static void ConstruirCuerpoMujer(Transform cuerpo, Material piel, Material ropaSup, Material ropaInf,
@@ -352,9 +360,9 @@ public static class GeneradorPersonasFICCT
 
         // Falda, torso y chaleco naranja (oculto por defecto).
         CrearParte(PrimitiveType.Cylinder, "Falda", cuerpo, new Vector3(0f, 0.72f, 0f), new Vector3(0.36f, 0.16f, 0.27f), ropaInf);
-        CrearParte(PrimitiveType.Cube, "Torso", cuerpo, new Vector3(0f, 1.13f, 0f), new Vector3(0.34f, 0.52f, 0.20f), ropaSup);
+        CrearParte(PrimitiveType.Capsule, "Torso", cuerpo, new Vector3(0f, 1.13f, 0f), new Vector3(0.34f, 0.28f, 0.21f), ropaSup);
 
-        GameObject chaleco = CrearParte(PrimitiveType.Cube, "Chaleco", cuerpo, new Vector3(0f, 1.13f, 0f), new Vector3(0.37f, 0.43f, 0.23f), chalecoMat);
+        GameObject chaleco = CrearParte(PrimitiveType.Capsule, "Chaleco", cuerpo, new Vector3(0f, 1.11f, 0f), new Vector3(0.37f, 0.24f, 0.24f), chalecoMat);
         chaleco.SetActive(false);
 
         // Brazos con pivote en los hombros.
@@ -377,6 +385,10 @@ public static class GeneradorPersonasFICCT
         CrearParte(PrimitiveType.Cube, "CabelloDer", cuerpo, new Vector3(0.115f, 1.47f, -0.01f), new Vector3(0.055f, 0.28f, 0.11f), cabello);
         CrearParte(PrimitiveType.Sphere, "OjoIzq", cuerpo, new Vector3(-0.042f, 1.595f, 0.108f), new Vector3(0.024f, 0.024f, 0.02f), calzado);
         CrearParte(PrimitiveType.Sphere, "OjoDer", cuerpo, new Vector3(0.042f, 1.595f, 0.108f), new Vector3(0.024f, 0.024f, 0.02f), calzado);
+        CrearParte(PrimitiveType.Cube, "CejaIzq", cuerpo, new Vector3(-0.043f, 1.622f, 0.106f), new Vector3(0.045f, 0.01f, 0.02f), cabello);
+        CrearParte(PrimitiveType.Cube, "CejaDer", cuerpo, new Vector3(0.043f, 1.622f, 0.106f), new Vector3(0.045f, 0.01f, 0.02f), cabello);
+        CrearParte(PrimitiveType.Sphere, "Nariz", cuerpo, new Vector3(0f, 1.57f, 0.113f), new Vector3(0.027f, 0.04f, 0.032f), piel);
+        CrearParte(PrimitiveType.Cube, "Boca", cuerpo, new Vector3(0f, 1.535f, 0.102f), new Vector3(0.05f, 0.012f, 0.02f), calzado);
     }
 
     static Transform CrearPivote(string nombre, Transform padre, Vector3 posLocal)

@@ -173,7 +173,7 @@ public static partial class ConstructorFICCT
         {
             piso = GuardarMaterial("Mat_Piso", lit, new Color(0.76f, 0.75f, 0.72f), 0.25f),
             pared = GuardarMaterial("Mat_Pared", lit, new Color(0.89f, 0.88f, 0.84f), 0.15f),
-            paredExterior = GuardarMaterial("Mat_ParedExterior", lit, new Color(0.66f, 0.7f, 0.74f), 0.2f),
+            paredExterior = GuardarMaterial("Mat_ParedExterior", lit, new Color(0.93f, 0.93f, 0.91f), 0.2f),   // blanco, como la FICCT real
             rampa = GuardarMaterial("Mat_Rampa", lit, new Color(0.55f, 0.57f, 0.6f), 0.3f),
             baranda = GuardarMaterial("Mat_Baranda", lit, new Color(0.28f, 0.31f, 0.35f), 0.5f),
             patio = GuardarMaterial("Mat_Patio", lit, new Color(0.42f, 0.45f, 0.42f), 0.1f),
@@ -1049,6 +1049,7 @@ public static partial class ConstructorFICCT
         AsignarFloat(fuego, "escalaGrande", 1.5f);
         AsignarFloat(fuego, "segundosParaApagar", 2.6f);
         AsignarFloat(fuego, "escalaApagado", 0.3f);
+        MejorarFuego(obj, esGrande);
 
         // El obstáculo del fuego se enciende solo cuando arde (Fuego.cs); apagado en la escena para no tallar el NavMesh antes de tiempo.
         NavMeshObstacle obstaculoFuego = obj.GetComponent<NavMeshObstacle>();

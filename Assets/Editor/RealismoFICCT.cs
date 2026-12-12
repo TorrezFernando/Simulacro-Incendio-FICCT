@@ -1,0 +1,326 @@
+using System.Collections.Generic;
+using System.IO;
+using UnityEditor;
+using UnityEngine;
+using UnityEngine.Rendering;
+
+// Detalles para que el edificio se parezca a la FICCT real (fotos de Google Maps):
+// fachada blanca con ventanas en franja y marcos, franjas de losa, marco rojo en los extremos,
+// celosías blancas en la torre de la escalera, pórtico de ingreso, barandas de vidrio con pasamanos
+// y fuego con núcleo brillante, chispas y luz con sombras.
+public static partial class ConstructorFICCT
+{
+    static Material matVidrio, matVidrioBaranda, matMarco, matRojo, matPasamanos, matLlama, matChispa;
+
+    static void PrepararMaterialesRealismo()
+    {
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        matVidrio = GuardarMaterial("Mat_Vidrio", lit, new Color(0.45f, 0.58f, 0.66f, 0.38f), 0.95f);
+        HacerTransparente(matVidrio);
+        matVidrioBaranda = GuardarMaterial("Mat_VidrioBaranda", lit, new Color(0.7f, 0.85f, 0.9f, 0.22f), 0.95f);
+        HacerTransparente(matVidrioBaranda);
+        matMarco = GuardarMaterial("Mat_MarcoAluminio", lit, new Color(0.55f, 0.57f, 0.6f), 0.7f);
+        if (matMarco.HasProperty("_Metallic")) matMarco.SetFloat("_Metallic", 0.8f);
+        matRojo = GuardarMaterial("Mat_RojoFachada", lit, new Color(0.86f, 0.27f, 0.24f), 0.25f);
+        matPasamanos = GuardarMaterial("Mat_Pasamanos", lit, new Color(0.35f, 0.36f, 0.38f), 0.75f);
+        if (matPasamanos.HasProperty("_Metallic")) matPasamanos.SetFloat("_Metallic", 0.9f);
+
+        Shader part = Shader.Find("Universal Render Pipeline/Particles/Unlit") ?? Shader.Find("Particles/Standard Unlit");
+        Texture2D suave = TexturaParticulaSuave();
+        matLlama = GuardarMaterial("Mat_LlamaAditiva", part, new Color(1f, 0.62f, 0.25f, 1f), 0f);
+        HacerAditivo(matLlama, suave);
+        matChispa = GuardarMaterial("Mat_Chispa", part, new Color(1f, 0.8f, 0.4f, 1f), 0f);
+        HacerAditivo(matChispa, suave);
+    }
+
+    static void HacerTransparente(Material m)
+    {
+        if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
+        if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 0f);
+        if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)BlendMode.OneMinusSrcAlpha);
+        if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+        if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)BlendMode.OneMinusSrcAlpha);
+        if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.renderQueue = (int)RenderQueue.Transparent;
+        EditorUtility.SetDirty(m);
+    }
+
+    static void HacerAditivo(Material m, Texture2D tex)
+    {
+        if (m.HasProperty("_Surface")) m.SetFloat("_Surface", 1f);
+        if (m.HasProperty("_Blend")) m.SetFloat("_Blend", 2f);   // aditivo
+        if (m.HasProperty("_SrcBlend")) m.SetFloat("_SrcBlend", (float)BlendMode.SrcAlpha);
+        if (m.HasProperty("_DstBlend")) m.SetFloat("_DstBlend", (float)BlendMode.One);
+        if (m.HasProperty("_SrcBlendAlpha")) m.SetFloat("_SrcBlendAlpha", (float)BlendMode.One);
+        if (m.HasProperty("_DstBlendAlpha")) m.SetFloat("_DstBlendAlpha", (float)BlendMode.One);
+        if (m.HasProperty("_ZWrite")) m.SetFloat("_ZWrite", 0f);
+        m.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+        m.SetOverrideTag("RenderType", "Transparent");
+        m.renderQueue = (int)RenderQueue.Transparent;
+        if (tex != null)
+        {
+            if (m.HasProperty("_BaseMap")) m.SetTexture("_BaseMap", tex);
+            if (m.HasProperty("_MainTex")) m.SetTexture("_MainTex", tex);
+        }
+        EditorUtility.SetDirty(m);
+    }
+
+    static Texture2D TexturaParticulaSuave()
+    {
+        string ruta = $"{CarpetaTexturas}/Tex_ParticulaSuave.png";
+        Texture2D t = AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
+        if (t != null) return t;
+        AsegurarCarpeta("Assets/Textures");
+        AsegurarCarpeta(CarpetaTexturas);
+        const int N = 128;
+        Texture2D tex = new Texture2D(N, N, TextureFormat.RGBA32, false);
+        for (int y = 0; y < N; y++)
+            for (int x = 0; x < N; x++)
+            {
+                float dx = (x + 0.5f) / N * 2f - 1f, dy = (y + 0.5f) / N * 2f - 1f;
+                float d = Mathf.Sqrt(dx * dx + dy * dy);
+                float a = Mathf.Clamp01(1f - d);
+                a = a * a * (3f - 2f * a);
+                tex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+            }
+        tex.Apply();
+        File.WriteAllBytes(Path.Combine(Directory.GetCurrentDirectory(), ruta), tex.EncodeToPNG());
+        Object.DestroyImmediate(tex);
+        AssetDatabase.ImportAsset(ruta, ImportAssetOptions.ForceUpdate);
+        TextureImporter imp = AssetImporter.GetAtPath(ruta) as TextureImporter;
+        if (imp != null)
+        {
+            imp.alphaIsTransparency = true;
+            imp.wrapMode = TextureWrapMode.Clamp;
+            imp.SaveAndReimport();
+        }
+        return AssetDatabase.LoadAssetAtPath<Texture2D>(ruta);
+    }
+
+    // ---------------------------------------------------------------------
+    // FACHADA
+    // ---------------------------------------------------------------------
+
+    // Muro exterior largo (norte o sur): antepecho, franja de vidrio con parantes, dintel y franja de losa.
+    // En la torre de la escalera (norte, X -15..-6) lleva celosía blanca de piso a techo.
+    static void MuroVentanas(Transform t, string nombre, float x0, float x1, bool norte, float y, int capa, PaletaMateriales mat)
+    {
+        if (matVidrio == null) PrepararMaterialesRealismo();
+        float z = norte ? 9f : -9f;
+        float afuera = norte ? 1f : -1f;
+        List<Vector2> tramos = new List<Vector2>();
+        const float e0 = -15f, e1 = -6f;
+        if (norte && x0 < e1 && x1 > e0)
+        {
+            if (x0 < e0) tramos.Add(new Vector2(x0, e0));
+            if (x1 > e1) tramos.Add(new Vector2(e1, x1));
+            float c0 = Mathf.Max(x0, e0), c1 = Mathf.Min(x1, e1);
+            Celosia(t, $"{nombre}_Celosia", c0, c1, z, y, afuera, capa, mat);
+        }
+        else
+        {
+            tramos.Add(new Vector2(x0, x1));
+        }
+
+        foreach (Vector2 tr in tramos)
+        {
+            float l = tr.y - tr.x, cx = (tr.x + tr.y) * 0.5f;
+            CrearCaja($"{nombre}_Antepecho_{tr.x:0}", new Vector3(cx, y + 0.45f, z), new Vector3(l, 0.9f, GrosorPared), t, capa, mat.paredExterior);
+            CrearCaja($"{nombre}_Dintel_{tr.x:0}", new Vector3(cx, y + 2.85f, z), new Vector3(l, 0.9f, GrosorPared), t, capa, mat.paredExterior);
+            GameObject vidrio = CrearCaja($"{nombre}_Vidrio_{tr.x:0}", new Vector3(cx, y + 1.65f, z), new Vector3(l, 1.5f, 0.04f), t, capa, matVidrio);
+            vidrio.GetComponent<Renderer>().shadowCastingMode = ShadowCastingMode.Off;
+            int n = Mathf.Max(1, Mathf.RoundToInt(l / 1.5f));
+            for (int i = 0; i <= n; i++)
+            {
+                float x = tr.x + l * i / n;
+                GameObject parante = CrearCaja($"{nombre}_Parante_{tr.x:0}_{i}", new Vector3(x, y + 1.65f, z + afuera * 0.02f), new Vector3(0.07f, 1.5f, 0.12f), t, 0, matMarco);
+                Object.DestroyImmediate(parante.GetComponent<Collider>());
+            }
+            GameObject travesano = CrearCaja($"{nombre}_Travesano_{tr.x:0}", new Vector3(cx, y + 0.92f, z + afuera * 0.06f), new Vector3(l, 0.06f, 0.14f), t, 0, matMarco);
+            Object.DestroyImmediate(travesano.GetComponent<Collider>());
+        }
+
+        // Franja de losa (borde blanco que sobresale, como en el edificio real).
+        GameObject franja = CrearCaja($"{nombre}_FranjaLosa", new Vector3((x0 + x1) * 0.5f, y - 0.05f, z + afuera * 0.17f), new Vector3(x1 - x0 + 0.3f, 0.45f, 0.16f), t, 0, mat.paredExterior);
+        Object.DestroyImmediate(franja.GetComponent<Collider>());
+    }
+
+    static void Celosia(Transform t, string nombre, float x0, float x1, float z, float y, float afuera, int capa, PaletaMateriales mat)
+    {
+        float l = x1 - x0, cx = (x0 + x1) * 0.5f;
+        GameObject col = CrearCaja($"{nombre}_Colision", new Vector3(cx, y + AlturaPared * 0.5f, z), new Vector3(l, AlturaPared, GrosorPared), t, capa, mat.paredExterior);
+        col.GetComponent<Renderer>().enabled = false;
+        for (float h = 0.15f; h < AlturaPared; h += 0.3f)
+        {
+            GameObject lama = CrearCaja($"{nombre}_Lama_{h:0.00}", new Vector3(cx, y + h, z + afuera * 0.05f), new Vector3(l, 0.06f, 0.3f), t, 0, mat.paredExterior);
+            Object.DestroyImmediate(lama.GetComponent<Collider>());
+        }
+        // Parantes verticales que enmarcan la celosía.
+        for (int i = 0; i < 2; i++)
+        {
+            GameObject p = CrearCaja($"{nombre}_Marco_{i}", new Vector3(i == 0 ? x0 + 0.15f : x1 - 0.15f, y + AlturaPared * 0.5f, z + afuera * 0.08f), new Vector3(0.3f, AlturaPared, 0.36f), t, 0, mat.paredExterior);
+            Object.DestroyImmediate(p.GetComponent<Collider>());
+        }
+    }
+
+    static void DetallesFachada(Transform padre, int capa, PaletaMateriales mat)
+    {
+        if (matVidrio == null) PrepararMaterialesRealismo();
+        GameObject cont = new GameObject("Fachada");
+        cont.transform.SetParent(padre, false);
+        Transform t = cont.transform;
+        float yBase = AlturaPiso - 0.2f;
+        float yTope = Niveles * AlturaPiso + 0.6f;
+        float alto = yTope - yBase;
+        float yc = (yBase + yTope) * 0.5f;
+
+        // Marco rojo en ambos extremos (como la esquina de la FICCT), envolviendo la esquina.
+        for (int s = -1; s <= 1; s += 2)
+        {
+            float x = s * 24.2f;
+            Visual(t, $"Rojo_Ext{s}_PilarN", new Vector3(x, yc, 8.7f), new Vector3(0.4f, alto, 0.9f), matRojo);
+            Visual(t, $"Rojo_Ext{s}_PilarS", new Vector3(x, yc, -8.7f), new Vector3(0.4f, alto, 0.9f), matRojo);
+            Visual(t, $"Rojo_Ext{s}_Arriba", new Vector3(x, yTope - 0.35f, 0f), new Vector3(0.4f, 0.7f, 18.3f), matRojo);
+            Visual(t, $"Rojo_Ext{s}_Abajo", new Vector3(x, yBase + 0.2f, 0f), new Vector3(0.4f, 0.4f, 18.3f), matRojo);
+            Visual(t, $"Rojo_Ext{s}_EsquinaN", new Vector3(s * 23.65f, yc, 9.2f), new Vector3(0.9f, alto, 0.4f), matRojo);
+            Visual(t, $"Rojo_Ext{s}_EsquinaS", new Vector3(s * 23.65f, yc, -9.2f), new Vector3(0.9f, alto, 0.4f), matRojo);
+        }
+
+        // Celosía vertical blanca en el extremo oeste (pisos 2 a 4).
+        for (float h = 2f * AlturaPiso + 0.2f; h < Niveles * AlturaPiso - 0.1f; h += 0.3f)
+            Visual(t, $"CelosiaOeste_{h:0.0}", new Vector3(-24.25f, h, 0f), new Vector3(0.3f, 0.06f, 3.2f), mat.paredExterior);
+        Visual(t, "CelosiaOeste_MarcoN", new Vector3(-24.3f, (2f * AlturaPiso + Niveles * AlturaPiso) * 0.5f, 1.75f), new Vector3(0.4f, (Niveles - 2) * AlturaPiso, 0.3f), mat.paredExterior);
+        Visual(t, "CelosiaOeste_MarcoS", new Vector3(-24.3f, (2f * AlturaPiso + Niveles * AlturaPiso) * 0.5f, -1.75f), new Vector3(0.4f, (Niveles - 2) * AlturaPiso, 0.3f), mat.paredExterior);
+
+        // Pretil de la azotea.
+        float yPretil = Niveles * AlturaPiso + GrosorLosa + 0.45f;
+        CrearCaja("Pretil_N", new Vector3(0f, yPretil, 9.1f), new Vector3(48.4f, 0.9f, 0.2f), t, capa, mat.paredExterior);
+        CrearCaja("Pretil_S", new Vector3(0f, yPretil, -9.1f), new Vector3(48.4f, 0.9f, 0.2f), t, capa, mat.paredExterior);
+
+        // Pórtico de ingreso frente a la escalera (dos columnas y alero), como la entrada real.
+        CrearCaja("Portico_ColumnaO", new Vector3(-13.2f, AlturaPared * 0.5f, -10.4f), new Vector3(0.6f, AlturaPared, 0.6f), t, capa, mat.paredExterior);
+        CrearCaja("Portico_ColumnaE", new Vector3(-7.8f, AlturaPared * 0.5f, -10.4f), new Vector3(0.6f, AlturaPared, 0.6f), t, capa, mat.paredExterior);
+        CrearCaja("Portico_Alero", new Vector3(-10.5f, AlturaPared + 0.15f, -10.1f), new Vector3(6.6f, 0.3f, 2.4f), t, capa, mat.paredExterior);
+        Rotulo(t, "FACULTAD DE INGENIERÍA EN CIENCIAS DE LA\nCOMPUTACIÓN Y TELECOMUNICACIONES - FICCT", new Vector3(-10.5f, AlturaPared + 0.15f, -11.32f), Quaternion.identity, 0.03f);
+    }
+
+    static GameObject Visual(Transform t, string nombre, Vector3 pos, Vector3 tam, Material m)
+    {
+        GameObject o = CrearCaja(nombre, pos, tam, t, 0, m);
+        Object.DestroyImmediate(o.GetComponent<Collider>());
+        return o;
+    }
+
+    // ---------------------------------------------------------------------
+    // BARANDAS: vidrio + pasamanos metálico + parantes (el colisionador sigue siendo la caja original)
+    // ---------------------------------------------------------------------
+
+    static void BarandasRealistas(Transform raiz, PaletaMateriales mat)
+    {
+        if (matVidrio == null) PrepararMaterialesRealismo();
+        List<Transform> barandas = new List<Transform>();
+        foreach (Transform h in raiz.GetComponentsInChildren<Transform>(true))
+        {
+            string n = h.name;
+            if ((n.StartsWith("Baranda") || n.Contains("_Bar")) && h.GetComponent<MeshRenderer>() != null)
+                barandas.Add(h);
+        }
+        foreach (Transform b in barandas)
+        {
+            Renderer r = b.GetComponent<Renderer>();
+            r.sharedMaterial = matVidrioBaranda;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+
+            Vector3 tam = b.localScale;
+            bool ejeX = tam.x >= tam.z;
+            float largo = ejeX ? tam.x : tam.z;
+            Vector3 eje = b.rotation * (ejeX ? Vector3.right : Vector3.forward);
+            Vector3 arriba = b.rotation * Vector3.up;
+            Transform padre = b.parent;
+
+            GameObject pasamanos = CrearCaja($"{b.name}_Pasamanos", b.position + arriba * (tam.y * 0.5f + 0.03f),
+                ejeX ? new Vector3(largo, 0.06f, 0.08f) : new Vector3(0.08f, 0.06f, largo), padre, 0, matPasamanos);
+            Object.DestroyImmediate(pasamanos.GetComponent<Collider>());
+            pasamanos.transform.rotation = b.rotation;
+            pasamanos.isStatic = true;
+
+            int n = Mathf.Max(1, Mathf.CeilToInt(largo / 1.2f));
+            for (int i = 0; i <= n; i++)
+            {
+                float d = -largo * 0.5f + largo * i / n;
+                GameObject p = CrearCaja($"{b.name}_Parante_{i}", b.position + eje * d, new Vector3(0.045f, tam.y, 0.045f), padre, 0, matPasamanos);
+                Object.DestroyImmediate(p.GetComponent<Collider>());
+                p.transform.rotation = b.rotation;
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------------
+    // FUEGO
+    // ---------------------------------------------------------------------
+
+    static void MejorarFuego(GameObject fuego, bool esGrande)
+    {
+        if (matLlama == null) PrepararMaterialesRealismo();
+        Transform llamas = fuego.transform.Find("Llamas");
+        if (llamas != null)
+        {
+            ParticleSystemRenderer pr = llamas.GetComponent<ParticleSystemRenderer>();
+            if (pr != null) pr.sharedMaterial = matLlama;
+
+            // Chispas que suben (hijas de las llamas: se encienden y apagan con ellas).
+            GameObject ch = new GameObject("Chispas");
+            ch.transform.SetParent(llamas, false);
+            ch.transform.localPosition = new Vector3(0f, 0.3f, 0f);
+            ParticleSystem ps = ch.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            ParticleSystem.MainModule m = ps.main;
+            m.playOnAwake = false;
+            m.loop = true;
+            m.duration = 2f;
+            m.startLifetime = new ParticleSystem.MinMaxCurve(0.7f, 1.6f);
+            m.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 2.8f);
+            m.startSize = new ParticleSystem.MinMaxCurve(0.03f, 0.07f);
+            m.startColor = new ParticleSystem.MinMaxGradient(new Color(1f, 0.85f, 0.4f), new Color(1f, 0.45f, 0.1f));
+            m.gravityModifier = -0.15f;
+            m.maxParticles = esGrande ? 70 : 35;
+            m.simulationSpace = ParticleSystemSimulationSpace.World;
+            m.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            ParticleSystem.EmissionModule em = ps.emission;
+            em.rateOverTime = esGrande ? 28f : 14f;
+            ParticleSystem.ShapeModule sh = ps.shape;
+            sh.shapeType = ParticleSystemShapeType.Cone;
+            sh.angle = 18f;
+            sh.radius = 0.35f;
+            sh.rotation = new Vector3(-90f, 0f, 0f);
+            ParticleSystem.NoiseModule ruido = ps.noise;
+            ruido.enabled = true;
+            ruido.strength = 0.8f;
+            ruido.frequency = 1.2f;
+            ParticleSystem.ColorOverLifetimeModule col = ps.colorOverLifetime;
+            col.enabled = true;
+            Gradient g = new Gradient();
+            g.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(new Color(1f, 0.4f, 0.1f), 1f) },
+                      new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 0.6f), new GradientAlphaKey(0f, 1f) });
+            col.color = g;
+            ParticleSystemRenderer r = ch.GetComponent<ParticleSystemRenderer>();
+            r.sharedMaterial = matChispa;
+            r.renderMode = ParticleSystemRenderMode.Stretch;
+            r.velocityScale = 0.05f;
+            r.lengthScale = 1.5f;
+            r.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        // La luz del fuego proyecta sombras suaves (las paredes y muebles tapan el resplandor).
+        Light luz = fuego.GetComponentInChildren<Light>(true);
+        if (luz != null)
+        {
+            luz.shadows = LightShadows.Soft;
+            luz.shadowStrength = 0.85f;
+            luz.color = new Color(1f, 0.55f, 0.22f);
+        }
+    }
+}

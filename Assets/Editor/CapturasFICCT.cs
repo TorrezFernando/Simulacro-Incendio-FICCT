@@ -37,6 +37,8 @@ public static class CapturasFICCT
         Sacar(carpeta, "12b_decano_perfil", new Vector3(-16.4f, 10.5f + 1.62f, 6.9f), new Vector3(-17.25f, 10.5f + 1.6f, 6f));
         Sacar(carpeta, "12c_decano_cerca", new Vector3(-17.25f, 10.5f + 1.62f, 6.75f), new Vector3(-17.25f, 10.5f + 1.6f, 6f));
         Sacar(carpeta, "09_planta_aerea", new Vector3(0f, 60f, -12f), new Vector3(0f, 0f, -11.9f));
+        Sacar(carpeta, "13_frente_bis", new Vector3(-6f, 6f, -30f), new Vector3(-2f, 2f, 0f));
+        Sacar(carpeta, "14_esquina_oeste", new Vector3(-36f, 4f, -24f), new Vector3(-20f, 7f, 0f));
         Debug.Log("[Capturas] listas en " + carpeta);
     }
 
