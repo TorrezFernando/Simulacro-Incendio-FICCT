@@ -12,6 +12,7 @@ public static class CapturasFICCT
     {
         EditorSceneManager.OpenScene("Assets/Scenes/FICCT.unity");
         Shader sh = Shader.Find("FICCT/TextoConProfundidad");
+        foreach (Camera c in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None)) c.enabled = false;
         foreach (TextMesh tm in Object.FindObjectsByType<TextMesh>(FindObjectsSortMode.None))
         {
             if (sh == null || tm.font == null) continue;
@@ -30,6 +31,9 @@ public static class CapturasFICCT
         Sacar(carpeta, "06_bano_P2", new Vector3(21.5f, 7f + 1.7f, 2.6f), new Vector3(21.5f, 7f + 0.8f, 9f));
         Sacar(carpeta, "07_zona_descanso_P2", new Vector3(15f, 7f + 1.7f, 0f), new Vector3(15f, 7f + 0.5f, 6f));
         Sacar(carpeta, "08_pasillo_P1_carteles", new Vector3(0f, 3.5f + 1.7f, 0f), new Vector3(12f, 3.5f + 2f, 0f));
+        Sacar(carpeta, "10_escalera_exterior_P2", new Vector3(24.8f, 7f + 1.7f, 0.5f), new Vector3(27f, 7f + 0.5f, -5f));
+        Sacar(carpeta, "11_puerta_ala_oeste_P2", new Vector3(-8f, 7f + 1.7f, 0f), new Vector3(-16f, 7f + 1.3f, 0f));
+        Sacar(carpeta, "12_decano", new Vector3(-17.25f, 10.5f + 1.65f, 7.6f), new Vector3(-17.25f, 10.5f + 1.5f, 6f));
         Sacar(carpeta, "09_planta_aerea", new Vector3(0f, 60f, -12f), new Vector3(0f, 0f, -11.9f));
         Debug.Log("[Capturas] listas en " + carpeta);
     }
@@ -43,6 +47,8 @@ public static class CapturasFICCT
         cam.farClipPlane = 300f;
         go.transform.position = pos;
         go.transform.LookAt(mira);
+        var datos = UnityEngine.Rendering.Universal.CameraExtensions.GetUniversalAdditionalCameraData(cam);
+        datos.renderPostProcessing = true;
 
         RenderTexture rt = new RenderTexture(1280, 720, 24);
         cam.targetTexture = rt;

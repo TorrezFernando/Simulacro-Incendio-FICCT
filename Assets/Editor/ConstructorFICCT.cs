@@ -67,12 +67,14 @@ public static partial class ConstructorFICCT
         int capaJugador = ObtenerCapa("Jugador", 0);
         int capaInteractuable = ObtenerCapa("Interactuable", 0);
 
+        IniciarMallas();
         PaletaMateriales mat = CrearMateriales();
 
         // Iluminación base y sol.
         RenderSettings.ambientMode = AmbientMode.Flat;
         RenderSettings.ambientLight = new Color(0.58f, 0.6f, 0.65f, 1f);
         RenderSettings.ambientIntensity = 1f;
+        ConfigurarAmbiente();
         RenderSettings.fog = false;
 
         Light sol = CrearSol();
@@ -193,6 +195,14 @@ public static partial class ConstructorFICCT
             particulaHumo = GuardarMaterialParticulaHumo("Mat_ParticulaHumo", particulas)
         };
 
+        AplicarTextura(m.piso, "baldosa", 1f);
+        AplicarTextura(m.pared, "yeso", 0.5f);
+        AplicarTextura(m.paredExterior, "hormigon", 0.5f);
+        AplicarTextura(m.rampa, "hormigon", 1f);
+        AplicarTextura(m.patio, "adoquin", 0.5f);
+        AplicarTextura(m.mueble, "madera", 1f);
+        AplicarTextura(m.puertaMadera, "madera", 0.8f);
+        AplicarTextura(m.escombro, "hormigon", 1f);
         return m;
     }
 
@@ -1362,7 +1372,7 @@ public static partial class ConstructorFICCT
         jugador.tag = "Player";
         jugador.layer = capaJugador;
         // Inicia en Piso 2 mirando hacia el pulsador de alarma, extintor y Laboratorio de Redes.
-        jugador.transform.position = new Vector3(-1.5f, AlturaPiso * 2f + 0.05f, 0f);
+        jugador.transform.position = new Vector3(-1.5f, AlturaPiso * 4f + 0.05f, 0f);   // siempre se empieza en el último piso
         jugador.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
 
         CharacterController cc = jugador.AddComponent<CharacterController>();
@@ -1379,6 +1389,7 @@ public static partial class ConstructorFICCT
         Camera cam = camObj.AddComponent<Camera>();
         cam.nearClipPlane = 0.08f;
         cam.farClipPlane = 140f;
+        ConfigurarPostProceso(cam);
         camObj.AddComponent<AudioListener>();
 
         // Modelo de extintor en mano (oculto hasta recogerlo) + partículas de espuma.
@@ -1991,6 +2002,7 @@ public static partial class ConstructorFICCT
         obj.transform.SetParent(padre, false);
         obj.transform.position = pos;
         obj.transform.localScale = escala;
+        obj.GetComponent<MeshFilter>().sharedMesh = MallaCajaUV(escala);
         obj.layer = capa;
         obj.isStatic = true;
         if (mat != null)

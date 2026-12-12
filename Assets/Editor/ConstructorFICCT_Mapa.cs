@@ -42,6 +42,7 @@ public static partial class ConstructorFICCT
 
     static readonly List<VanoPuerta> vanosAulas = new List<VanoPuerta>();
     static readonly List<VanoPuerta> vanosCortafuego = new List<VanoPuerta>();
+    static readonly List<VanoPuerta> vanosPasillo = new List<VanoPuerta>();   // puertas en paredes a lo largo de Z
     static Font fuenteRotulos;
 
     static float Y(int nivel) => nivel * AlturaPiso;
@@ -54,6 +55,7 @@ public static partial class ConstructorFICCT
     {
         vanosAulas.Clear();
         vanosCortafuego.Clear();
+        vanosPasillo.Clear();
         fuenteRotulos = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
 
         for (int k = 0; k < Niveles; k++)
@@ -143,6 +145,13 @@ public static partial class ConstructorFICCT
             CrearCaja("LosaPasillo", new Vector3(0f, y - GrosorLosa * 0.5f, 0f), new Vector3(48f, GrosorLosa, 4f), t, capa, mat.piso);
         }
         if (k == 2) ConstruirEscaleraPasilloP2(t, y, capa, mat);
+        if (k == 2 || k == 3)
+        {
+            // Puerta que separa el ala oeste (direcciones / decanatura) del resto del pasillo.
+            ParedX($"ParedAlaOeste_N{k}", -15.1f, -2f, 2f, y, 0f, 2.0f, t, capa, mat.pared);
+            vanosPasillo.Add(new VanoPuerta { nombre = $"PuertaAlaOeste_N{k}", bisagra = new Vector3(-15.1f, y, -1f), ancho = 2.0f, angulo = 90f });
+            Rotulo(t, k == 2 ? "DIRECCIONES DE CARRERA" : "DECANATURA", new Vector3(-14.97f, y + 2.85f, 0f), Quaternion.Euler(0f, -90f, 0f), 0.035f);
+        }
         CrearBaldosas(t, k, y, -24f, -15f, true, capa, mat);
         CrearBaldosas(t, k, y, -6f, 24f, true, capa, mat);
         CrearBaldosas(t, k, y, -24f, 24f, false, capa, mat);
@@ -173,13 +182,13 @@ public static partial class ConstructorFICCT
                 lista.Add(new Ambiente("Dir. Carrera Informatica", -24f, -19.5f, true, anchoPuerta: 1.2f));
                 lista.Add(new Ambiente("Direccion de Carrera", -19.5f, -15f, true, anchoPuerta: 1.2f));
                 lista.Add(new Ambiente("Dir. Carrera Redes", -24f, -19f, false, anchoPuerta: 1.2f, puertaX: -23.2f));
-                lista.Add(new Ambiente("Sala de Reuniones", -19f, -13.8f, false, anchoPuerta: 1.4f, puertaX: -14.6f));
+                lista.Add(new Ambiente("Sala de Reuniones", -19f, -13.8f, false, anchoPuerta: 1.1f, puertaX: -14.45f));
                 break;
             case 3:
                 lista.Add(new Ambiente("Decanatura", -24f, -19.5f, true, anchoPuerta: 1.2f));
                 lista.Add(new Ambiente("Decano", -19.5f, -15f, true, anchoPuerta: 1.2f));
                 lista.Add(new Ambiente("Vice Decanatura", -24f, -17f, false, anchoPuerta: 1.2f, puertaX: -23.2f));
-                lista.Add(new Ambiente("Vice Decano", -17f, -13.8f, false, anchoPuerta: 1.2f));
+                lista.Add(new Ambiente("Vice Decano", -17f, -13.8f, false, anchoPuerta: 1.1f, puertaX: -14.45f));
                 break;
         }
         foreach (Ambiente a in lista) ConstruirAmbiente(t, a, k, y, capa, mat);
@@ -514,7 +523,11 @@ public static partial class ConstructorFICCT
                 if (exterior)
                 {
                     // Pasarela pegada al edificio (une la puerta de emergencia con ambos descansos) y barandas al vacío.
-                    CajaLocal(marco, $"{prefijo}_Pasarela_N{k}", new Vector3(4.5f, y - 0.1f, -0.8f), new Vector3(9f, GrosorLosa, 1.6f), Quaternion.identity, capa, mat.piso);
+                    // Pasarela solo desde la puerta (u 2.5..4.5) hasta el descanso que se usa en este nivel.
+                    bool haciaEste = k % 2 == 1;
+                    float pu0 = haciaEste ? 2.5f : 0f, pu1 = haciaEste ? 9f : 4.5f;
+                    CajaLocal(marco, $"{prefijo}_Pasarela_N{k}", new Vector3((pu0 + pu1) * 0.5f, y - 0.1f, -0.8f), new Vector3(pu1 - pu0, GrosorLosa, 1.6f), Quaternion.identity, capa, mat.piso);
+                    CajaLocal(marco, $"{prefijo}_BarPasarelaFin_N{k}", new Vector3(haciaEste ? pu0 : pu1, y + 0.55f, -0.8f), new Vector3(0.12f, 1.1f, 1.6f), Quaternion.identity, capa, mat.baranda);
                     CajaLocal(marco, $"{prefijo}_BarExtLargo_N{k}", new Vector3(4.5f, y + 0.55f, 7f), new Vector3(9f, 1.1f, 0.12f), Quaternion.identity, capa, mat.baranda);
                     CajaLocal(marco, $"{prefijo}_BarExtIni_N{k}", new Vector3(0f, y + 0.55f, 2.7f), new Vector3(0.12f, 1.1f, 8.6f), Quaternion.identity, capa, mat.baranda);
                     CajaLocal(marco, $"{prefijo}_BarExtFin_N{k}", new Vector3(9f, y + 0.55f, 2.7f), new Vector3(0.12f, 1.1f, 8.6f), Quaternion.identity, capa, mat.baranda);
@@ -560,7 +573,9 @@ public static partial class ConstructorFICCT
 
         Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
         Material pasto = GuardarMaterial("Mat_Pasto", lit, new Color(0.34f, 0.5f, 0.27f), 0.1f);
-        Material asfalto = GuardarMaterial("Mat_Asfalto", lit, new Color(0.17f, 0.17f, 0.18f), 0.2f);
+        Material asfalto = GuardarMaterial("Mat_Asfalto", lit, new Color(0.2f, 0.2f, 0.21f), 0.2f);
+        AplicarTextura(pasto, "pasto", 0.5f);
+        AplicarTextura(asfalto, "asfalto", 0.5f);
         Material linea = GuardarMaterial("Mat_LineaBlanca", lit, new Color(0.92f, 0.92f, 0.9f), 0.2f);
         Material tronco = GuardarMaterial("Mat_Tronco", lit, new Color(0.36f, 0.25f, 0.16f), 0.1f);
         Material copa = GuardarMaterial("Mat_Copa", lit, new Color(0.2f, 0.42f, 0.2f), 0.1f);
@@ -710,7 +725,6 @@ public static partial class ConstructorFICCT
             if (k > 0)
                 CrearSenal(padre, $"Senal_SalidaEmergencia_N{k}", new Vector3(23.75f, y + 0.35f, 0f), Quaternion.Euler(0f, 90f, 0f), mat);
         }
-        CrearSenal(padre, "Senal_EscaleraEmergencia_Suelo", new Vector3(29f, 2.6f, 5.2f), Quaternion.identity, mat);
     }
 
     static void ConstruirPulsadoresReal(Transform padre, int capa, PaletaMateriales mat)
@@ -754,6 +768,12 @@ public static partial class ConstructorFICCT
     {
         foreach (VanoPuerta v in vanosAulas)
             CrearPuertaAula(padre, v.nombre, v.bisagra, v.ancho, AltoPuerta, v.angulo, mat);
+        foreach (VanoPuerta v in vanosPasillo)
+        {
+            CrearPuertaAula(padre, v.nombre, v.bisagra, v.ancho, AltoPuerta, v.angulo, mat);
+            Transform p = padre.Find(v.nombre);
+            if (p != null) p.rotation = Quaternion.Euler(0f, -90f, 0f);   // la hoja queda a lo largo de Z
+        }
     }
 
     static void ConstruirExtintoresReal(Transform padre, int capa, PaletaMateriales mat)
@@ -934,10 +954,59 @@ public static partial class ConstructorFICCT
             new Vector3(3.3f, Y(2), 5.5f), "estudiante atrapado (Aula, Piso 2)", mat, rng, paleta, 5);
         CrearPersonaNecesitada(prefabHombre ?? prefabRespaldo, padre, puntoEncuentro, "Decano_P3",
             new Vector3(-17.25f, Y(3), 6f), "DECANO (Piso 3)", mat, rng, paleta, 30);
+        PonerCaraDecano(padre.Find("Decano_P3"));
         CrearPersonaNecesitada(prefabHombre ?? prefabRespaldo, padre, puntoEncuentro, "Persona_Atrapada_P4",
             new Vector3(-19.5f, Y(4), 0f), "docente atrapado (Auditorio, Piso 4)", mat, rng, paleta, 10);
         CrearPersonaNecesitada(prefabMujer ?? prefabRespaldo, padre, puntoEncuentro, "Estudiante_Bano_P4",
             new Vector3(21.5f, Y(4), 4f), "estudiante atrapada (Baño, Piso 4)", mat, rng, paleta, 5);
+    }
+
+    // Si existe Assets/Textures/FICCT/Decano.(png|jpg), pone esa foto como cara del decano y le da traje oscuro.
+    static void PonerCaraDecano(Transform decano)
+    {
+        if (decano == null) return;
+        Texture2D foto = AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/FICCT/Decano.png")
+            ?? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/FICCT/Decano.jpg")
+            ?? AssetDatabase.LoadAssetAtPath<Texture2D>("Assets/Textures/FICCT/Decano.jpeg");
+
+        Shader lit = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+        Material traje = GuardarMaterial("Mat_TrajeDecano", lit, new Color(0.08f, 0.08f, 0.1f), 0.3f);
+        foreach (Renderer r in decano.GetComponentsInChildren<Renderer>(true))
+        {
+            string n = r.name;
+            if (n == "Torso" || n == "Cadera" || n == "PiernaRopa" || n == "Manga")
+                r.sharedMaterial = traje;
+        }
+
+        if (foto == null)
+        {
+            Debug.Log("[ConstructorFICCT] No hay foto del decano en Assets/Textures/FICCT/Decano.png (o .jpg): queda con cara genérica.");
+            return;
+        }
+        Transform cabeza = null;
+        foreach (Transform h in decano.GetComponentsInChildren<Transform>(true))
+        {
+            if (h.name == "Cabeza") cabeza = h;
+            if (h.name == "OjoIzq" || h.name == "OjoDer") h.gameObject.SetActive(false);
+        }
+        if (cabeza == null) return;
+
+        Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? lit;
+        Material matCara = GuardarMaterial("Mat_CaraDecano", unlit, Color.white, 0f);
+        if (matCara.HasProperty("_BaseMap")) matCara.SetTexture("_BaseMap", foto);
+        if (matCara.HasProperty("_MainTex")) matCara.SetTexture("_MainTex", foto);
+        EditorUtility.SetDirty(matCara);
+
+        GameObject cara = GameObject.CreatePrimitive(PrimitiveType.Quad);
+        cara.name = "CaraDecano";
+        Object.DestroyImmediate(cara.GetComponent<Collider>());
+        cara.transform.SetParent(cabeza.parent, false);
+        float aspecto = foto.height > 0 ? (float)foto.width / foto.height : 0.8f;
+        float alto = 0.27f;
+        cara.transform.localPosition = cabeza.localPosition + new Vector3(0f, 0.005f, cabeza.localScale.z * 0.5f + 0.004f);
+        cara.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
+        cara.transform.localScale = new Vector3(alto * aspecto, alto, 1f);
+        cara.GetComponent<Renderer>().sharedMaterial = matCara;
     }
 
     // Red de seguridad: muros invisibles y techo invisible alrededor de todo el predio.

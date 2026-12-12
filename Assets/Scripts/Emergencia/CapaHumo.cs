@@ -16,6 +16,10 @@ public class CapaHumo : MonoBehaviour
     [SerializeField] Bounds zonaInterior = new Bounds(new Vector3(0f, 8.75f, 0f), new Vector3(48f, 17.5f, 18f));
 
     float inicioIncendio = -1f;
+    float tiempoEfectivo;   // avanza más lento con puertas cortafuego cerradas
+
+    // Cada puerta cortafuego cerrada frena la bajada del humo un 30 % (mínimo 35 % de la velocidad).
+    public static float FactorVelocidad => Mathf.Max(0.35f, 1f - 0.3f * PuertaCortafuego.PuertasCerradasActivas);
     Transform[] losas;
     Renderer[] renderers;
     Material[] materiales;
@@ -49,6 +53,7 @@ public class CapaHumo : MonoBehaviour
     void AlIniciarIncendio()
     {
         inicioIncendio = Time.time;
+        tiempoEfectivo = 0f;
     }
 
     public int PisoDeAltura(float y)
@@ -65,7 +70,7 @@ public class CapaHumo : MonoBehaviour
             return suelo + alturaTecho;
         }
         float inicioPiso = segundosHastaCapaPiso2 - (piso - 1) * adelantoPorPiso;
-        float k = Mathf.Clamp01((Time.time - inicioIncendio - inicioPiso) / Mathf.Max(1f, segundosDescenso));
+        float k = Mathf.Clamp01((tiempoEfectivo - inicioPiso) / Mathf.Max(1f, segundosDescenso));
         float suave = k * k * (3f - 2f * k);
         return suelo + Mathf.Lerp(alturaTecho, 0f, suave);
     }
@@ -117,6 +122,14 @@ public class CapaHumo : MonoBehaviour
             renderers[i] = r;
             materiales[i] = mat;
             obj.SetActive(false);
+        }
+    }
+
+    void Update()
+    {
+        if (inicioIncendio >= 0f)
+        {
+            tiempoEfectivo += Time.deltaTime * FactorVelocidad;
         }
     }
 

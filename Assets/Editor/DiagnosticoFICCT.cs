@@ -1,4 +1,4 @@
-using UnityEditor;
+﻿using UnityEditor;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.AI;
@@ -18,7 +18,7 @@ public static class DiagnosticoFICCT
             return;
         }
         Vector3 destino = destinoObj.transform.position;
-        // Antes de la emergencia los obstáculos de derrumbe están apagados (RutaBloqueada los enciende después).
+        // Antes de la emergencia los obstÃ¡culos de derrumbe estÃ¡n apagados (RutaBloqueada los enciende despuÃ©s).
         foreach (NavMeshObstacle o in Object.FindObjectsByType<NavMeshObstacle>(FindObjectsSortMode.None)) o.enabled = false;
         int ok = 0, mal = 0;
 
@@ -83,7 +83,7 @@ public static class DiagnosticoFICCT
         Debug.Log($"[Diagnostico] Capa Escenario = {LayerMask.NameToLayer("Escenario")}");
         bool enRampa = NavMesh.SamplePosition(new Vector3(-19.4f, 8.75f, -1.1f), out NavMeshHit hr, 0.5f, NavMesh.AllAreas);
         NavMeshPath cp = new NavMeshPath();
-        NavMesh.CalculatePath(new Vector3(-23f, 7f, -1f), new Vector3(-15f, 10.5f, -1f), NavMesh.AllAreas, cp);
+        NavMesh.CalculatePath(new Vector3(-23f, 7f, -1f), new Vector3(-13f, 10.5f, -1f), NavMesh.AllAreas, cp);
         float lp = 0f; for (int i = 1; i < cp.corners.Length; i++) lp += Vector3.Distance(cp.corners[i - 1], cp.corners[i]);
         Debug.Log($"[Diagnostico] EscaleraPasillo: rampa con NavMesh={enRampa}, camino P2->P3 {cp.status} largo {lp:0.0} m");
         for (int k = 0; k < 4; k++)
@@ -116,3 +116,4 @@ public static class DiagnosticoFICCT
         return completo;
     }
 }
+
