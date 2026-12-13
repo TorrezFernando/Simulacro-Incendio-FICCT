@@ -72,7 +72,8 @@ sin esos argumentos el juego funciona normal.
 
 Fernando Torrez Acuña - 223044512
 
-## Video del recorrido
+## 🎬 Video del recorrido
 
-[Video/Recorrido_Simulacro_FICCT_480p.mp4](Video/Recorrido_Simulacro_FICCT_480p.mp4) (2:11, 480p). Recorrido completo: alarma, extintor, rescates del estudiante, docente y decano, puerta cortafuego, evacuacion por la escalera de emergencia y pantalla de resultados.
+**[▶ Ver el video del recorrido (2:11)](Video/Video_Recorrido_Simulacro_FICCT.mp4)**
 
+Recorrido completo del simulacro: alarma, extintor, rescate del estudiante, el docente y el decano, puerta cortafuego, evacuación por la escalera de emergencia y pantalla de resultados.
