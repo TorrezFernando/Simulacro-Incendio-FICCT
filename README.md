@@ -59,3 +59,15 @@ Simulador en primera persona de evacuación ante incendio en el edificio de la F
 
 ## Puntaje de rescates
 Cada persona guiada al punto de encuentro suma puntos: **estudiante 5**, **docente 10**, **decano 30**. Hay 6 personas para rescatar: una estudiante desorientada (piso 1), un docente herido (oficina, piso 1), un estudiante atrapado (aula, piso 2), el **decano** (oficina del decano, piso 3), un docente atrapado (auditorio, piso 4) y una estudiante atrapada (baño, piso 4). El puntaje se ve en el panel de misiones y en la pantalla de resultados.
+
+## Recorrido automático (video de presentación)
+
+`Build/Simulacro.exe -recorrido` juega el simulacro solo: visita un aula, activa el pulsador, recoge el extintor,
+rescata al estudiante del baño, al docente del auditorio y al decano, cierra la puerta cortafuego del LAB REDES,
+apaga fuegos chicos, baja por la escalera de emergencia y llega al punto de encuentro.
+Con `-grabar <carpeta>` guarda cada cuadro (30 fps) para armar el video. Lo hace `Assets/Scripts/RecorridoAutomatico.cs`;
+sin esos argumentos el juego funciona normal.
+
+## Autor
+
+Fernando Torrez Acuña - 223044512

@@ -30,6 +30,7 @@ public class SaludJugador : MonoBehaviour
     // Avisa al GestorSimulacro cuando el jugador pierde.
     public event System.Action AlMorir;
 
+    public static bool Invulnerable;   // solo para el recorrido automático del video
     public float Vida => vida;
     public float VidaMaxima => vidaMaxima;
     public bool Derrotado => derrotado;
@@ -57,7 +58,7 @@ public class SaludJugador : MonoBehaviour
     // Daño directo (por ejemplo el humo). La cantidad ya viene multiplicada por Time.deltaTime.
     public void RecibirDano(float cantidad)
     {
-        if (derrotado || cantidad <= 0f)
+        if (derrotado || cantidad <= 0f || Invulnerable)
         {
             return;
         }

@@ -526,3 +526,19 @@ public static partial class ConstructorFICCT
         }
     }
 }
+
+public static partial class ConstructorFICCT
+{
+    static void ParteExtintor(Transform padre, string nombre, PrimitiveType tipo, Vector3 pos, Vector3 escala, Material m, Vector3 rot)
+    {
+        GameObject o = GameObject.CreatePrimitive(tipo);
+        o.name = nombre;
+        o.transform.SetParent(padre, false);
+        o.transform.localPosition = pos;
+        o.transform.localRotation = Quaternion.Euler(rot);
+        o.transform.localScale = escala;
+        Object.DestroyImmediate(o.GetComponent<Collider>());
+        o.GetComponent<Renderer>().sharedMaterial = m;
+        o.GetComponent<Renderer>().shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+    }
+}

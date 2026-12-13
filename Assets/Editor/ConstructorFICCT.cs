@@ -1396,18 +1396,25 @@ public static partial class ConstructorFICCT
         // Modelo de extintor en mano (oculto hasta recogerlo) + partículas de espuma.
         GameObject extMano = new GameObject("ExtintorEnMano");
         extMano.transform.SetParent(camObj.transform, false);
-        extMano.transform.localPosition = new Vector3(0.32f, -0.3f, 0.55f);
+        extMano.transform.localPosition = new Vector3(0.3f, -0.42f, 0.62f);
+        extMano.transform.localRotation = Quaternion.Euler(8f, -12f, 0f);
 
-        GameObject cuerpoExt = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        GameObject cuerpoExt = GameObject.CreatePrimitive(PrimitiveType.Capsule);
         cuerpoExt.name = "CuerpoExtintor";
         cuerpoExt.transform.SetParent(extMano.transform, false);
-        cuerpoExt.transform.localScale = new Vector3(0.12f, 0.22f, 0.12f);
+        cuerpoExt.transform.localScale = new Vector3(0.1f, 0.15f, 0.1f);
         Object.DestroyImmediate(cuerpoExt.GetComponent<Collider>());
         cuerpoExt.GetComponent<Renderer>().sharedMaterial = mat.extintor;
+        Material negroExt = GuardarMaterial("Mat_ExtintorValvula", Shader.Find("Universal Render Pipeline/Lit"), new Color(0.06f, 0.06f, 0.07f), 0.5f);
+        ParteExtintor(extMano.transform, "Etiqueta", PrimitiveType.Cylinder, new Vector3(0f, 0f, 0f), new Vector3(0.102f, 0.045f, 0.102f), mat.paredExterior, Vector3.zero);
+        ParteExtintor(extMano.transform, "Valvula", PrimitiveType.Cylinder, new Vector3(0f, 0.16f, 0f), new Vector3(0.035f, 0.025f, 0.035f), negroExt, Vector3.zero);
+        ParteExtintor(extMano.transform, "Manija", PrimitiveType.Cube, new Vector3(0f, 0.19f, -0.03f), new Vector3(0.025f, 0.012f, 0.11f), negroExt, new Vector3(-12f, 0f, 0f));
+        ParteExtintor(extMano.transform, "Manguera", PrimitiveType.Cylinder, new Vector3(-0.035f, 0.17f, 0.08f), new Vector3(0.018f, 0.07f, 0.018f), negroExt, new Vector3(70f, 0f, 0f));
+        ParteExtintor(extMano.transform, "Boquilla", PrimitiveType.Cylinder, new Vector3(-0.04f, 0.15f, 0.17f), new Vector3(0.028f, 0.03f, 0.028f), negroExt, new Vector3(90f, 0f, 0f));
 
         GameObject chorroObj = new GameObject("ChorroEspuma");
         chorroObj.transform.SetParent(extMano.transform, false);
-        chorroObj.transform.localPosition = new Vector3(-0.04f, 0.14f, 0.18f);
+        chorroObj.transform.localPosition = new Vector3(-0.04f, 0.15f, 0.2f);
         ParticleSystem psEspuma = CrearSistemaParticulas(chorroObj, mat.espuma, 9f, 0.55f, 0.22f, 90f, 12f);
 
         // Partículas de llamas en vista para SaludJugador.

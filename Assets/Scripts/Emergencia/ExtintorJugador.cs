@@ -19,6 +19,7 @@ public class ExtintorJugador : MonoBehaviour
     bool disparando;
     float tiempoUltimoAvisoGrande;
 
+    public static bool DisparoForzado;   // lo usa el recorrido automático del video
     public bool TieneExtintor => tieneExtintor;
     public bool EstaUsando => disparando;
     public float CargaNormalizada => cargaMaxima > 0f ? Mathf.Clamp01(cargaActual / cargaMaxima) : 0f;
@@ -59,10 +60,10 @@ public class ExtintorJugador : MonoBehaviour
             return;
         }
 
-        bool quiereDisparar = Mouse.current != null
+        bool quiereDisparar = (DisparoForzado && cargaActual > 0f) || (Mouse.current != null
             && Mouse.current.leftButton.isPressed
             && cargaActual > 0f
-            && Cursor.lockState == CursorLockMode.Locked;
+            && Cursor.lockState == CursorLockMode.Locked);
 
         ActualizarParticulas(quiereDisparar);
 
